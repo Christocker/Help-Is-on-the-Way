@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConfirmedFromLink } from "@/components/auth/ConfirmedFromLink";
 import { ResendVerification } from "@/components/auth/ResendVerification";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { buttonStyles } from "@/components/ui/Button";
@@ -38,7 +37,6 @@ export default async function VerifyPage({
         title="Your account may already be confirmed"
         subtitle="This link has expired or was already used. That often happens when an email app previews it, which confirms the account in the process. Try signing in first."
       >
-        <ConfirmedFromLink />
         <Link href="/login" className={buttonStyles({ size: "lg", className: "w-full" })}>
           Try Signing In
         </Link>

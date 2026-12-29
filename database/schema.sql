@@ -1,0 +1,312 @@
+BEGIN;
+-- Project Kandili - Database Schema
+-- Applied once by: npm run db:up
+
+-- Enable UUID generation
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Create enum type for user roles
+CREATE TYPE user_role AS ENUM ('client', 'admin');
+
+-- Create enum type for appointment statuses
+CREATE TYPE appointment_status AS ENUM (
+  'pending',
+  'submitted',
+  'under_review',
+  'confirmed',
+  'rescheduled',
+  'cancelled',
+  'completed'
+);
+
+-- Profiles table (extends auth.users)
+CREATE TABLE profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  contact_number TEXT,
+  role user_role NOT NULL DEFAULT 'client',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Categories table
+CREATE TABLE categories (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  image_url TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Events table
+CREATE TABLE events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  category_id UUID NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  duration INTEGER,
+  image_url TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Availability table
+CREATE TABLE availability (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  date DATE NOT NULL,
+  time_slot TEXT NOT NULL,
+  is_available BOOLEAN NOT NULL DEFAULT true,
+  max_bookings INTEGER NOT NULL DEFAULT 1,
+  current_bookings INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(date, time_slot)
+);
+
+-- Appointments table
+CREATE TABLE appointments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  client_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  category_id UUID NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+  requested_date DATE,
+  requested_time TEXT,
+  status appointment_status NOT NULL DEFAULT 'submitted',
+  client_notes TEXT,
+  admin_notes TEXT,
+  argao_reference TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Instructions table
+CREATE TABLE instructions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Notifications table
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  client_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
+  message TEXT NOT NULL,
+  is_read BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Create indexes
+CREATE INDEX idx_profiles_role ON profiles(role);
+CREATE INDEX idx_profiles_email ON profiles(email);
+CREATE INDEX idx_events_category ON events(category_id);
+CREATE INDEX idx_appointments_client ON appointments(client_id);
+CREATE INDEX idx_appointments_status ON appointments(status);
+CREATE INDEX idx_appointments_date ON appointments(requested_date);
+CREATE INDEX idx_notifications_client ON notifications(client_id);
+CREATE INDEX idx_notifications_unread ON notifications(client_id) WHERE is_read = false;
+CREATE INDEX idx_availability_date ON availability(date);
+CREATE INDEX idx_categories_sort ON categories(sort_order);
+
+-- Updated_at trigger function
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Apply updated_at triggers
+CREATE TRIGGER update_profiles_updated_at
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_appointments_updated_at
+  BEFORE UPDATE ON appointments
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- ============================================
+-- ROW LEVEL SECURITY POLICIES
+-- ============================================
+
+-- Admin role helper (SECURITY DEFINER bypasses RLS to avoid infinite
+-- recursion when checking the caller's role inside a policy).
+CREATE OR REPLACE FUNCTION is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+$$;
+
+-- Caller's own role (SECURITY DEFINER, no recursion). Used to prevent
+-- privilege escalation on profile updates.
+CREATE OR REPLACE FUNCTION get_my_role()
+RETURNS public.user_role
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM profiles WHERE id = auth.uid()
+$$;
+
+-- Enable RLS on all tables
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE availability ENABLE ROW LEVEL SECURITY;
+ALTER TABLE instructions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+-- Profiles policies
+CREATE POLICY "Users can view their own profile"
+  ON profiles FOR SELECT
+  USING (auth.uid() = id);
+
+CREATE POLICY "Admins can view all profiles"
+  ON profiles FOR SELECT
+  USING (is_admin());
+
+CREATE POLICY "Users can update their own profile"
+  ON profiles FOR UPDATE
+  USING (auth.uid() = id)
+  WITH CHECK (
+    auth.uid() = id
+    AND role = get_my_role()
+  );
+
+CREATE POLICY "Users can insert their own profile"
+  ON profiles FOR INSERT
+  WITH CHECK (auth.uid() = id AND role = 'client');
+
+-- Categories policies
+CREATE POLICY "Anyone can view active categories"
+  ON categories FOR SELECT
+  USING (is_active = true);
+
+CREATE POLICY "Admins can manage categories"
+  ON categories FOR ALL
+  USING (is_admin());
+
+-- Events policies
+CREATE POLICY "Anyone can view active events"
+  ON events FOR SELECT
+  USING (is_active = true);
+
+CREATE POLICY "Admins can manage events"
+  ON events FOR ALL
+  USING (is_admin());
+
+-- Availability policies
+CREATE POLICY "Anyone can view available slots"
+  ON availability FOR SELECT
+  USING (is_available = true AND current_bookings < max_bookings);
+
+CREATE POLICY "Admins can manage availability"
+  ON availability FOR ALL
+  USING (is_admin());
+
+-- Appointments policies
+CREATE POLICY "Clients can view their own appointments"
+  ON appointments FOR SELECT
+  USING (client_id = auth.uid());
+
+CREATE POLICY "Admins can view all appointments"
+  ON appointments FOR SELECT
+  USING (is_admin());
+
+CREATE POLICY "Clients can create their own appointments"
+  ON appointments FOR INSERT
+  WITH CHECK (
+    client_id = auth.uid()
+    AND status = 'submitted'
+    AND requested_date IS NULL
+    AND requested_time IS NULL
+    AND admin_notes IS NULL
+    AND argao_reference IS NULL
+  );
+
+CREATE POLICY "Admins can update appointments"
+  ON appointments FOR UPDATE
+  USING (is_admin());
+
+-- Instructions policies
+CREATE POLICY "Anyone can view active instructions"
+  ON instructions FOR SELECT
+  USING (is_active = true);
+
+CREATE POLICY "Admins can manage instructions"
+  ON instructions FOR ALL
+  USING (is_admin());
+
+-- Notifications policies
+CREATE POLICY "Clients can view their own notifications"
+  ON notifications FOR SELECT
+  USING (client_id = auth.uid());
+
+CREATE POLICY "Admins can manage notifications"
+  ON notifications FOR ALL
+  USING (is_admin());
+
+-- ============================================
+-- AUTO-CREATE PROFILE ON SIGNUP
+-- ============================================
+
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+  meta JSONB := COALESCE(NEW.raw_user_meta_data, '{}'::jsonb);
+  full_name_value TEXT;
+BEGIN
+  -- concat_ws skips the parts that are missing.
+  full_name_value := concat_ws(
+    ' ',
+    NULLIF(meta->>'first_name', ''),
+    NULLIF(meta->>'middle_name', ''),
+    NULLIF(meta->>'last_name', '')
+  );
+  IF full_name_value = '' THEN
+    full_name_value := COALESCE(NULLIF(meta->>'full_name', ''), NEW.email);
+  END IF;
+
+  INSERT INTO public.profiles (id, full_name, email, contact_number, role)
+  VALUES (
+    NEW.id,
+    full_name_value,
+    NEW.email,
+    NULLIF(meta->>'contact_number', ''),
+    'client'
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+CREATE OR REPLACE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- Staff-only notes are never readable by clients. Staff pages read them through
+-- the server instead.
+REVOKE SELECT ON public.appointments FROM anon, authenticated;
+GRANT SELECT (
+  id, client_id, category_id, event_id, requested_date, requested_time,
+  status, client_notes, created_at, updated_at
+) ON public.appointments TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;

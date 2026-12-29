@@ -2,13 +2,17 @@
 
 - `kandili.service` serves the site on `127.0.0.1:3100`. Only this laptop can reach that address.
 - `kandili-tailscale.service` is a separate Tailscale connection that publishes it. It doesn't touch the ones used by CampusOS and Solis Monitor.
+- The database, sign-in and data API run in Docker (`database/compose.yml`), also reachable only from this laptop.
+- `kandili-backup.timer` saves a backup every day to `~/Kandili-Backups` and keeps a year of them.
 
 ## Install
 
 ```bash
-cp deploy/*.service ~/.config/systemd/user/
+npm run db:up
+npm run build
+cp deploy/*.service deploy/*.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now kandili kandili-tailscale
+systemctl --user enable --now kandili kandili-tailscale kandili-backup.timer
 ```
 
 Join Tailscale (this prints a link to approve), then publish:
@@ -21,8 +25,10 @@ tailscale --socket=$XDG_RUNTIME_DIR/kandili-tailscale/tailscaled.sock funnel --b
 ## After changing the code or `.env.local`
 
 ```bash
-npm run build && systemctl --user restart kandili
+systemctl --user stop kandili && npm run build && systemctl --user start kandili
 ```
+
+If you changed the Gmail settings, also run `npm run db:up`.
 
 ## Logs
 

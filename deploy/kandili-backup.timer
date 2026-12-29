@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Project Kandili backup
+
+[Timer]
+OnCalendar=*-*-* 12:30
+# If the laptop was off at that time, run soon after it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

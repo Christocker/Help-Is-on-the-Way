@@ -1,22 +1,12 @@
 import type { NextConfig } from "next";
 
-const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
-  : new URL("https://xhfwsuylgiwsutltclzx.supabase.co");
-
 const nextConfig: NextConfig = {
+  // Lets a test build run beside the live site without replacing it.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 30,
-    remotePatterns: [
-      {
-        protocol: supabase.protocol === "http:" ? "http" : "https",
-        hostname: supabase.hostname,
-        port: supabase.port,
-        pathname: "/storage/v1/object/public/**",
-      },
-    ],
   },
   experimental: {
     // Photos uploaded in the admin panel. The default limit is 1 MB.

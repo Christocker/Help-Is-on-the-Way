@@ -3,18 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createClient as createBrowserSdk } from "@supabase/supabase-js";
+import { isDatabaseConfigured } from "@/lib/supabase/config";
+import { createServiceClient } from "@/lib/supabase/service";
+import { recordFailedAttempt, tooManyAttempts } from "@/lib/sign-in-limit";
 import { safePath, siteUrl } from "@/lib/site";
 import { normalizePhoneNumber, uppercaseName } from "@/lib/utils";
 
 export type FormError = { error: string } | null;
-
-function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
 
 function redirectNotConfigured(backTo: string): never {
   redirect(
@@ -25,7 +20,7 @@ function redirectNotConfigured(backTo: string): never {
 }
 
 export async function resendVerificationEmail(email: string) {
-  if (!isSupabaseConfigured()) {
+  if (!isDatabaseConfigured) {
     return { ok: false as const, error: "Email service is not configured." };
   }
 
@@ -69,7 +64,7 @@ export async function resendVerificationEmail(email: string) {
 }
 
 export async function signUp(_prev: FormError, formData: FormData): Promise<FormError> {
-  if (!isSupabaseConfigured()) {
+  if (!isDatabaseConfigured) {
     redirectNotConfigured("/signup");
   }
 
@@ -115,13 +110,8 @@ export async function signUp(_prev: FormError, formData: FormData): Promise<Form
   // stale; update it directly via the service-role SDK (bypasses RLS).
   if (signUpData?.user?.id) {
     try {
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      if (serviceKey) {
-        const service = createBrowserSdk(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          serviceKey,
-          { auth: { persistSession: false } }
-        );
+      const service = createServiceClient();
+      if (service) {
         const { error: upsertError } = await service.from("profiles").upsert(
           {
             id: signUpData.user.id,
@@ -147,7 +137,7 @@ export async function signUp(_prev: FormError, formData: FormData): Promise<Form
 }
 
 export async function signIn(_prev: FormError, formData: FormData): Promise<FormError> {
-  if (!isSupabaseConfigured()) {
+  if (!isDatabaseConfigured) {
     redirectNotConfigured("/login");
   }
 
@@ -156,6 +146,10 @@ export async function signIn(_prev: FormError, formData: FormData): Promise<Form
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const next = safePath(formData.get("redirect"));
+
+  if (tooManyAttempts(email)) {
+    return { error: "Too many attempts. Please wait 15 minutes, or reset your password." };
+  }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
@@ -166,6 +160,7 @@ export async function signIn(_prev: FormError, formData: FormData): Promise<Form
     if (msg.includes("not confirmed") || msg.includes("email not verified")) {
       redirect(`/auth/verify?email=${encodeURIComponent(email)}`);
     }
+    recordFailedAttempt(email);
     // Shown in place: a redirect would reload the form and clear it.
     return { error: error.message };
   }
@@ -190,7 +185,7 @@ export async function signOut() {
 }
 
 export async function resetPassword(formData: FormData) {
-  if (!isSupabaseConfigured()) {
+  if (!isDatabaseConfigured) {
     redirectNotConfigured("/forgot-password");
   }
 
@@ -213,7 +208,7 @@ export async function resetPassword(formData: FormData) {
 }
 
 export async function updatePassword(formData: FormData) {
-  if (!isSupabaseConfigured()) {
+  if (!isDatabaseConfigured) {
     redirectNotConfigured("/update-password");
   }
 

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { database, isDatabaseConfigured } from "@/lib/supabase/config";
 import type { Category } from "@/lib/types";
 
 /**
@@ -6,11 +7,12 @@ import type { Category } from "@/lib/types";
  * the cookie-based one, so the page can be cached and served instantly.
  */
 export async function fetchCategoriesFromDb(): Promise<Category[]> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return [];
+  if (!isDatabaseConfigured) return [];
 
-  const { data, error } = await createClient(url, key, { auth: { persistSession: false } })
+  const { data, error } = await createClient(database.url, database.anonKey, {
+    ...database.options,
+    auth: { persistSession: false },
+  })
     .from("categories")
     .select("*")
     .eq("is_active", true)

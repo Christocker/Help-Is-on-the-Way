@@ -1,0 +1,78 @@
+# Project Kandili's database and sign-in, on this laptop only.
+# Every port listens on 127.0.0.1, so nothing here is reachable from outside.
+# Start: npm run db:up      Settings come from .env.local
+name: ${KANDILI_STACK:-kandili}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    command: ["-c", "shared_buffers=32MB", "-c", "max_connections=40"]
+    ports: ["127.0.0.1:${DB_PORT:-3103}:5432"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./roles.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+    healthcheck:
+      # Over TCP, which only answers once first-time setup has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  # Accounts, passwords and sign-in emails.
+  auth:
+    image: supabase/gotrue:v2.200.0
+    restart: unless-stopped
+    network_mode: host
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      GOTRUE_API_HOST: 127.0.0.1
+      PORT: ${AUTH_PORT:-3101}
+      API_EXTERNAL_URL: ${NEXT_PUBLIC_SITE_URL}
+      GOTRUE_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${NEXT_PUBLIC_SITE_URL}/auth/callback**
+      GOTRUE_DB_DRIVER: postgres
+      DATABASE_URL: postgres://supabase_auth_admin:${DB_PASSWORD}@127.0.0.1:${DB_PORT:-3103}/postgres?search_path=auth
+      GOTRUE_DB_MAX_POOL_SIZE: 5
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      GOTRUE_SMTP_HOST: ${SMTP_HOST}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT}
+      GOTRUE_SMTP_USER: ${SMTP_USER}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_USER}
+      GOTRUE_SMTP_SENDER_NAME: Project Kandili
+      GOTRUE_SMTP_MAX_FREQUENCY: ${EMAIL_INTERVAL:-60s}
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 100
+      GOTRUE_MAILER_OTP_EXP: 86400
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your Project Kandili account
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your Project Kandili password
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://127.0.0.1:${SITE_PORT:-3100}/email/confirm.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://127.0.0.1:${SITE_PORT:-3100}/email/reset.html
+
+  # Lets the site read and write tables, following the rules in schema.sql.
+  api:
+    image: postgrest/postgrest:v16.8
+    restart: unless-stopped
+    network_mode: host
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${DB_PASSWORD}@127.0.0.1:${DB_PORT:-3103}/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_SERVER_HOST: 127.0.0.1
+      PGRST_SERVER_PORT: ${API_PORT:-3102}
+      PGRST_DB_POOL: 8
+
+volumes:
+  data:

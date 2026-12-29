@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { appointmentEmail } from "@/lib/appointment-email";
 import { sendMail, textFromHtml } from "@/lib/email";
+import { deletePhoto, savePhoto } from "@/lib/photos";
 import { getSession } from "@/lib/session";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
@@ -218,8 +219,7 @@ export async function deleteItem(table: Table, id: string): Promise<ActionResult
         : error.message
     );
   }
-  const path = storagePath(data?.[0]?.image_url ?? null);
-  if (path) await service.storage.from(IMAGE_BUCKET).remove([path]);
+  await deletePhoto(data?.[0]?.image_url);
   refresh();
   return { ok: true, message: `The ${NOUN[table]} was deleted.` };
 }
@@ -249,21 +249,6 @@ export async function moveCategory(id: string, direction: -1 | 1): Promise<Actio
 
 // ---- Photos --------------------------------------------------------------
 
-const IMAGE_BUCKET = "images";
-const IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
-
-/** Path inside our bucket, or null for bundled or external images. */
-function storagePath(url: string | null): string | null {
-  const marker = `/storage/v1/object/public/${IMAGE_BUCKET}/`;
-  const at = url?.indexOf(marker) ?? -1;
-  return url && at >= 0 ? decodeURIComponent(url.slice(at + marker.length).split("?")[0]) : null;
-}
-
 async function replacePhoto(
   service: Service,
   table: Table,
@@ -271,24 +256,15 @@ async function replacePhoto(
   current: string | null,
   photo: File | null
 ): Promise<string | null> {
-  const bucket = service.storage.from(IMAGE_BUCKET);
-  let url: string | null = null;
+  const saved = photo ? await savePhoto(table, id, photo) : { url: null, error: null };
+  if (saved.error) return saved.error;
 
-  if (photo) {
-    const extension = IMAGE_TYPES[photo.type];
-    if (!extension) return "only JPG, PNG, WebP and GIF photos are allowed.";
-    // A new name per upload, so no browser or cache shows the old photo.
-    const path = `${table}/${id}-${Date.now()}.${extension}`;
-    const { error } = await bucket.upload(path, photo, { contentType: photo.type, cacheControl: "31536000" });
-    if (error) return error.message;
-    url = bucket.getPublicUrl(path).data.publicUrl;
+  const { error } = await service.from(table).update({ image_url: saved.url }).eq("id", id);
+  if (error) {
+    await deletePhoto(saved.url);
+    return error.message;
   }
-
-  const { error } = await service.from(table).update({ image_url: url }).eq("id", id);
-  if (error) return error.message;
-
-  const old = storagePath(current);
-  if (old) await bucket.remove([old]);
+  await deletePhoto(current);
   return null;
 }
 

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safePath } from "@/lib/site";
+import { database, isDatabaseConfigured } from "./config";
 
 const PROTECTED = ["/dashboard", "/appointments", "/book", "/profile", "/instructions", "/notifications", "/admin"];
 // /auth/callback and /update-password are deliberately not here: people who
@@ -11,10 +12,7 @@ const isUnder = (pathname: string, routes: string[]) =>
   routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 export async function updateSession(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!isDatabaseConfigured) {
     // Without a database only the public pages can work.
     const { pathname } = request.nextUrl;
     if (!isUnder(pathname, [...PROTECTED, "/auth", "/update-password"])) return NextResponse.next({ request });
@@ -27,7 +25,8 @@ export async function updateSession(request: NextRequest) {
 
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(database.url, database.anonKey, {
+    ...database.options,
     cookies: {
       getAll() {
         return request.cookies.getAll();

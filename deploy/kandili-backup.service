@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Project Kandili (accounts, bookings and photos)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/chris/Documents/Default Project/Help-Is-on-the-Way
+ExecStart=/bin/bash database/backup.sh
+Nice=10

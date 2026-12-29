@@ -8,54 +8,39 @@ A youth-led mental health first response network for Barangay 176-C, Bagong Sila
 
 - **Framework**: Next.js 16 (App Router) with TypeScript
 - **Styling**: Tailwind CSS v4
-- **Database & Auth**: Supabase (PostgreSQL + Row Level Security)
-- **Hosting**: Vercel, or a laptop published with Tailscale Funnel
+- **Database & Auth**: PostgreSQL with Row Level Security, running on the laptop
+- **Hosting**: a laptop, published with Tailscale Funnel
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 20.9+
-- A Supabase project (free tier available at [supabase.com](https://supabase.com))
-
-### Environment Variables
-
-Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-NEXT_PUBLIC_SITE_URL=https://your-public-address
-```
-
-The `SMTP_*` and `EMAIL_FROM` values are needed for status emails and the contact form. In Supabase, add `https://your-public-address/auth/callback` under Authentication > URL Configuration > Redirect URLs.
-
-### Database Setup
-
-1. Go to your Supabase project's SQL Editor
-2. Run the contents of `supabase-schema.sql`
-3. Run the contents of `supabase-kandili-migration.sql`
-
-Together these create all tables, indexes, security policies, category data, and the photo storage bucket. If your database already exists, run only the migration.
-
-### Install & Run
+You need Node.js 22 and Docker.
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill it in
+npm run db:up                # starts the database and creates the tables
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+To make someone an admin after they sign up:
 
-### Creating an Admin Account
-
-1. Sign up normally through the application
-2. In your Supabase SQL Editor, run:
-
-```sql
-UPDATE profiles SET role = 'admin' WHERE email = 'your-email@example.com';
+```bash
+docker exec -it kandili-db-1 psql -U postgres -c "UPDATE profiles SET role = 'admin' WHERE email = 'person@example.com'"
 ```
+
+## Where the data lives
+
+Everything is on the laptop. Nothing is sent to Supabase; the site only uses its open-source sign-in program and client library.
+
+| What | Where |
+| --- | --- |
+| Accounts and bookings | Docker volume `kandili_data` (never run `docker compose down -v`, which deletes it) |
+| Photos | `~/.local/share/kandili/photos` |
+| Daily backups, kept for 1 year | `~/Kandili-Backups` |
+
+Back up now with `npm run db:backup`. Put a backup back with `bash database/restore.sh ~/Kandili-Backups/2026-12-30`.
+
+`supabase-*.sql` are from the old hosted database and are kept only for reference. `database/schema.sql` replaces them.
 
 ## Project Structure
 
@@ -70,7 +55,7 @@ src/
 │   ├── auth/            # Sign-in actions and email link callback
 │   └── globals.css      # Colors, glass, motion
 ├── components/          # ui/, layout/, admin/, auth/
-├── lib/                 # Supabase clients, email, session, shared text
+├── lib/                 # Database clients, email, session, shared text
 └── proxy.ts             # Route protection
 ```
 
@@ -83,20 +68,9 @@ src/
 - **SEO**: Sitemap, robots.txt, Open Graph metadata, semantic HTML
 - **Design**: iOS-style glass interface with a tab bar on phones and a floating sidebar on desktop. Motion uses only transform and opacity, and weaker devices get solid bars in place of live blur
 
-## Deployment
+## Hosting
 
-This project is configured for Vercel deployment. The repository is connected and automatically deploys on push.
-
-Set the following environment variables in your Vercel project settings:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `NEXT_PUBLIC_SITE_URL`
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
-
-### On a laptop
-
-`npm run build`, then `npm run laptop` serves the site on `127.0.0.1:3100`. See `deploy/` for the systemd services that keep it running and publish it with Tailscale Funnel. `NEXT_PUBLIC_*` values are built in, so rebuild after changing them.
+See [deploy/README.md](deploy/README.md).
 
 ## License
 

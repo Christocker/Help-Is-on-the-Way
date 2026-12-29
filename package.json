@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "db:up": "bash database/up.sh",
+    "db:backup": "bash database/backup.sh",
     "laptop": "next start --hostname 127.0.0.1 --port 3100",
     "lint": "eslint"
   },
