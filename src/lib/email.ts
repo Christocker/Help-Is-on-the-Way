@@ -31,9 +31,10 @@ interface SendMailOptions {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }
 
-export async function sendMail({ to, subject, html, text }: SendMailOptions) {
+export async function sendMail({ to, subject, html, text, replyTo }: SendMailOptions) {
   const transport = transporter();
   if (!transport) {
     console.error(
@@ -46,7 +47,7 @@ export async function sendMail({ to, subject, html, text }: SendMailOptions) {
     process.env.EMAIL_FROM || "Help Is on the Way <skbarangay176c@gmail.com>";
 
   try {
-    const info = await transport.sendMail({ from, to, subject, html, text });
+    const info = await transport.sendMail({ from, to, subject, html, text, replyTo });
     return { ok: true as const, id: info.messageId };
   } catch (err) {
     console.error("Failed to send email:", err);

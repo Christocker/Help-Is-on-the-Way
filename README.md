@@ -13,7 +13,7 @@ Free mental healthcare access platform connecting individuals with professional 
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.9+
 - A Supabase project (free tier available at [supabase.com](https://supabase.com))
 
 ### Environment Variables
