@@ -14,17 +14,17 @@ const generalFaqs = [
   {
     question: "Is this really free?",
     answer:
-      "Yes. You do not pay for mental healthcare services through Project Kandili. Our platform is designed to provide free access to mental healthcare for those who need it, in coordination with our partner provider Argao Psych.",
+      "Your initial consultation is free. That covers the intake and preliminary assessment for first-time clients, done in partnership with Argao Psych. For other sessions, email us at skbarangay176c@gmail.com to ask about cost before you book.",
   },
   {
     question: "Who provides the mental health services?",
     answer:
-      "We coordinate with Argao Psych, our partner mental healthcare provider. They are staffed by licensed mental health professionals including psychologists and counselors. Project Kandili coordinates the scheduling and logistics; Argao Psych provides the actual care.",
+      "We coordinate with Argao Psych, our partner mental healthcare provider. Their licensed professionals provide specialized clinical care. Project Kandili coordinates the scheduling and logistics; Argao Psych provides the professional care.",
   },
   {
     question: "Who is eligible for services?",
     answer:
-      "Project Kandili is for young people aged 15 to 30, in school or out of school, in Bagong Silang. We give priority to marginalized youth, LGBTQIA+ individuals, and vulnerable sectors in urban poor communities. There are no financial requirements, because the services are free to all users of the platform. If you need mental healthcare, you are eligible.",
+      "Project Kandili is for young people aged 15 to 30, in school or out of school, in Bagong Silang. We give priority to marginalized youth, LGBTQIA+ individuals, and vulnerable sectors in urban poor communities.",
   },
   {
     question: "What types of services are available?",

@@ -14,6 +14,9 @@ import { createBooking } from "./actions";
 
 const STEPS = ["Category", "Session", "Review"];
 
+// Only first-time intake and assessment is confirmed as free.
+const FREE_CATEGORY = "initial-consultation-or-first-time-clients";
+
 /**
  * The chosen category and session live in the address, so the browser's Back
  * button moves one step back and links can open a category directly.
@@ -73,7 +76,7 @@ export function BookingFlow({ categories, events }: { categories: Category[]; ev
         <h1 className="mt-5 text-2xl font-bold tracking-tight">Your request is in</h1>
         <p className="mx-auto mt-2 max-w-md leading-relaxed text-muted text-pretty">
           We&apos;ll coordinate with our partner provider and email you a proposed schedule within 24-48
-          hours for you to confirm. No payment is required from you.
+          hours for you to confirm.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link href="/appointments" className={buttonStyles({ size: "lg" })}>
@@ -167,7 +170,9 @@ export function BookingFlow({ categories, events }: { categories: Category[]; ev
               <ReviewRow label="Session">{event.name}</ReviewRow>
               {event.duration ? <ReviewRow label="Duration">{formatDuration(event.duration)}</ReviewRow> : null}
               <ReviewRow label="Schedule">We&apos;ll arrange it and email you within 24-48 hours</ReviewRow>
-              <ReviewRow label="Payment">None required from you</ReviewRow>
+              <ReviewRow label="Cost">
+                {category!.slug === FREE_CATEGORY ? "Free" : "Ask our team"}
+              </ReviewRow>
             </dl>
             <div className="glass p-5">
               <Textarea

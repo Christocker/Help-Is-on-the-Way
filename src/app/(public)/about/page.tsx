@@ -48,7 +48,7 @@ const FOR_WHOM = [
 ];
 
 const PARTNERSHIP = [
-  "Licensed psychologists and counselors",
+  "Psychotherapy and counseling by licensed professionals",
   "Coordinated care through one request",
   "Guidance from booking to appointment",
 ];

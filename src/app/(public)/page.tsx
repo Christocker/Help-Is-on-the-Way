@@ -31,7 +31,7 @@ const FAQS = [
   {
     question: "Is this really free?",
     answer:
-      "Yes. You do not pay for mental healthcare services through Project Kandili. We coordinate with our partner provider on your behalf.",
+      "Your initial consultation is free. That covers the intake and preliminary assessment for first-time clients, done with our partner Argao Psych. For other sessions, contact us to ask about cost before you book.",
   },
   {
     question: "Who provides the mental health services?",
