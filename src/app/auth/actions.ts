@@ -4,18 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createBrowserSdk } from "@supabase/supabase-js";
+import { safePath, siteUrl } from "@/lib/site";
 import { normalizePhoneNumber, uppercaseName } from "@/lib/utils";
+
+export type FormError = { error: string } | null;
 
 function isSupabaseConfigured(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
-
-function siteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://help-is-on-the-way.vercel.app"
   );
 }
 
@@ -71,15 +68,15 @@ export async function resendVerificationEmail(email: string) {
   return { ok: true as const };
 }
 
-export async function signUp(formData: FormData) {
+export async function signUp(_prev: FormError, formData: FormData): Promise<FormError> {
   if (!isSupabaseConfigured()) {
     redirectNotConfigured("/signup");
   }
 
   const supabase = await createClient();
 
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
   const first_name = uppercaseName(formData.get("first_name") as string);
   const middle_name = uppercaseName(formData.get("middle_name") as string);
   const last_name = uppercaseName(formData.get("last_name") as string);
@@ -110,7 +107,7 @@ export async function signUp(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+    return { error: error.message };
   }
 
   // Ensure the profile row has the correct contact number (and name).
@@ -149,49 +146,38 @@ export async function signUp(formData: FormData) {
   redirect(`/signup?success=1&email=${encodeURIComponent(email)}`);
 }
 
-export async function signIn(formData: FormData) {
+export async function signIn(_prev: FormError, formData: FormData): Promise<FormError> {
   if (!isSupabaseConfigured()) {
     redirectNotConfigured("/login");
   }
 
   const supabase = await createClient();
 
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const next = safePath(formData.get("redirect"));
 
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    // Unverified account → send the user to the verification page with the
-    // email pre-filled so they can resend, instead of a raw error.
+    // Unverified account: go to the verification page with the email filled in
+    // so they can resend, in place of a raw error.
     const msg = error.message.toLowerCase();
     if (msg.includes("not confirmed") || msg.includes("email not verified")) {
-      redirect(
-        `/auth/verify?email=${encodeURIComponent(email)}`
-      );
+      redirect(`/auth/verify?email=${encodeURIComponent(email)}`);
     }
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    // Shown in place: a redirect would reload the form and clear it.
+    return { error: error.message };
   }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
-    .eq("id", user?.id)
+    .eq("id", data.user.id)
     .single();
 
   revalidatePath("/", "layout");
-
-  if (profile?.role === "admin") {
-    redirect("/admin");
-  }
-  redirect("/dashboard");
+  redirect(next ?? (profile?.role === "admin" ? "/admin" : "/dashboard"));
 }
 
 export async function signOut() {
@@ -244,5 +230,8 @@ export async function updatePassword(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
+  // Sign out everywhere, so the message below is true and any other device
+  // that was signed in has to use the new password.
+  await supabase.auth.signOut();
   redirect("/login?message=" + encodeURIComponent("Password updated successfully. Please sign in."));
 }

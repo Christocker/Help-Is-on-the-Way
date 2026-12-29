@@ -1,129 +1,89 @@
-import { createClient } from "@/lib/supabase/server";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Input } from "@/components/ui/Input";
-import { Profile } from "@/lib/types";
-import { getInitials } from "@/lib/utils";
+import type { Metadata } from "next";
+import Form from "next/form";
+import { Avatar } from "@/components/admin/AppointmentRow";
+import { EmptyState, PageHeader } from "@/components/ui/Feedback";
+import { Input } from "@/components/ui/Field";
+import { SubmitButton } from "@/components/ui/SubmitButton";
+import { getSession } from "@/lib/session";
+import type { Profile } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Clients" };
+
+const LIMIT = 200;
 
 export default async function AdminClientsPage({
   searchParams,
 }: {
   searchParams: Promise<{ search?: string }>;
 }) {
-  const { search } = await searchParams;
-  const supabase = await createClient();
+  const { search = "" } = await searchParams;
+  // Characters with a meaning in the filter syntax can't be in a name or email
+  // search, so drop them.
+  const term = String(search).replace(/[,()"\\%*]/g, " ").trim();
 
-  const { data: profiles, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("role", "client")
+  const { supabase } = await getSession();
+  let query = supabase.from("profiles").select("*", { count: "exact" }).eq("role", "client");
+  if (term) query = query.or(`full_name.ilike."%${term}%",email.ilike."%${term}%"`);
+  const { data, count, error } = await query
     .order("created_at", { ascending: false })
+    .limit(LIMIT)
     .returns<Profile[]>();
+  if (error) throw new Error(error.message);
 
-  if (error) {
-    return (
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Clients</h1>
-        </div>
-        <Card>
-          <div className="text-center py-12">
-            <p className="text-destructive font-medium">Failed to load clients</p>
-            <p className="text-sm text-muted mt-1">{error.message}</p>
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  const allProfiles = profiles ?? [];
-
-  const filtered = search
-    ? allProfiles.filter((p) =>
-        (p.full_name ?? "").toLowerCase().includes(search.toLowerCase()) ||
-        (p.email ?? "").toLowerCase().includes(search.toLowerCase())
-      )
-    : allProfiles;
-
+  const total = count ?? 0;
   return (
-    <div className="space-y-6 fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Clients</h1>
-          <p className="mt-1 text-sm text-muted">
-            {filtered.length} client{filtered.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-        <form className="w-full sm:w-64">
-          <Input
-            name="search"
-            placeholder="Search by name or email..."
-            defaultValue={search ?? ""}
-          />
-        </form>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Clients"
+        subtitle={
+          total > LIMIT ? `Newest ${LIMIT} of ${total}. Search to find others.` : `${total} client${total !== 1 ? "s" : ""}`
+        }
+      />
+      <Form action="/admin/clients" className="flex max-w-lg gap-2">
+        <Input
+          id="search"
+          name="search"
+          type="search"
+          aria-label="Search by name or email"
+          placeholder="Search by name or email"
+          defaultValue={term}
+        />
+        <SubmitButton variant="secondary" className="min-h-12">
+          Search
+        </SubmitButton>
+      </Form>
 
-      {filtered.length === 0 ? (
-        <Card>
-          <div className="text-center py-12">
-            <svg
-              className="mx-auto h-12 w-12 text-muted-light"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"
-              />
-            </svg>
-            <p className="mt-3 text-sm font-medium text-foreground">
-              {search ? "No matching clients" : "No clients yet"}
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {search
-                ? "Try a different search term."
-                : "Clients will appear when they create accounts."}
-            </p>
-          </div>
-        </Card>
+      {!data?.length ? (
+        <EmptyState icon="users" title={term ? "No matching clients" : "No clients yet"}>
+          {term ? "Try a different name or email." : "People show up here when they create an account."}
+        </EmptyState>
       ) : (
-        <Card padding="none">
-          <div className="divide-y divide-border">
-            {filtered.map((profile) => (
-              <div
-                key={profile.id}
-                className="flex flex-wrap items-center gap-4 px-6 py-4"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-medium text-primary-800">
-                  {getInitials(profile.full_name)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    {profile.full_name}
-                  </p>
-                  <p className="text-xs text-muted">{profile.email}</p>
-                  <p className="text-xs text-muted-light">
-                    {profile.contact_number || "No contact number"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 ml-auto">
-                  <Badge variant="info">Client</Badge>
-                  <span className="text-xs text-muted-light">
-                    Joined{" "}
-                    {new Date(profile.created_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </span>
-                </div>
+        <ul className="rise glass rows rows-long overflow-hidden">
+          {data.map((client) => (
+            <li key={client.id} className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
+              <Avatar name={client.full_name} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{client.full_name}</p>
+                <a href={`mailto:${client.email}`} className="block truncate text-sm text-primary">
+                  {client.email}
+                </a>
+                <p className="text-[13px] text-muted">
+                  {client.contact_number ? (
+                    <a href={`tel:${client.contact_number}`}>{client.contact_number}</a>
+                  ) : (
+                    "No contact number"
+                  )}
+                </p>
               </div>
-            ))}
-          </div>
-        </Card>
+              <span className="shrink-0 text-right text-[13px] text-muted">
+                Joined
+                <br />
+                {formatDate(client.created_at, { month: "short", day: "numeric", year: "numeric" })}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

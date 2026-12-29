@@ -1,91 +1,74 @@
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-
-interface PublicHeroProps {
-  eyebrow?: string;
-  title: string;
-  subtitle?: string;
-  children?: React.ReactNode;
-  className?: string;
-  compact?: boolean;
-}
+import type { ReactNode } from "react";
+import { buttonStyles } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 
 export function PublicHero({
   eyebrow,
   title,
   subtitle,
   children,
-  className,
-  compact = false,
-}: PublicHeroProps) {
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <section
-      className={cn(
-        "relative overflow-hidden bg-gradient-to-br from-navy via-primary-900 to-primary-700 text-white",
-        compact ? "py-16 sm:py-20" : "py-24 sm:py-32",
-        className
-      )}
-    >
-      <div className="absolute inset-0 bg-dots opacity-40" aria-hidden="true" />
-      <div
-        className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-accent-light/20 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-primary-light/20 blur-3xl"
-        aria-hidden="true"
-      />
-      <div className="container-page relative">
-        <div className="mx-auto max-w-3xl text-center">
-          {eyebrow && (
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/90 backdrop-blur-sm">
-              {eyebrow}
-            </p>
-          )}
-          <h1
-            className={cn(
-              "mt-6 font-bold tracking-tight text-balance",
-              compact ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl lg:text-6xl"
-            )}
+    <section className="container-page pb-10 pt-32 sm:pb-14 sm:pt-40">
+      <div className="stagger mx-auto max-w-3xl text-center">
+        {eyebrow && (
+          <p className="mx-auto w-fit rounded-full bg-primary/[0.09] px-4 py-1.5 text-sm font-semibold text-primary">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="mt-5 text-[40px] font-bold leading-[1.06] tracking-[-0.03em] sm:text-6xl">{title}</h1>
+        {subtitle && (
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">{subtitle}</p>
+        )}
+        {children && <div className="mt-8">{children}</div>}
+      </div>
+    </section>
+  );
+}
+
+/** Closing call to action shared by the public pages. */
+export function CallToAction({
+  title,
+  children,
+  secondary = { href: "/contact", label: "Contact Us" },
+}: {
+  title: string;
+  children: ReactNode;
+  secondary?: { href: string; label: string };
+}) {
+  return (
+    <section className="container-page py-14 sm:py-20">
+      <div className="panel-brand reveal px-6 py-14 text-center sm:px-12 sm:py-16">
+        <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-tight">{title}</h2>
+        <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/85 text-pretty">{children}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/book" className={buttonStyles({ variant: "white", size: "lg" })}>
+            Book a Session
+            <Icon name="arrow" className="size-[18px]" strokeWidth={2.2} />
+          </Link>
+          <Link
+            href={secondary.href}
+            className={buttonStyles({ size: "lg", variant: "ghost", className: "bg-white/[0.16] text-white" })}
           >
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
-              {subtitle}
-            </p>
-          )}
-          {children && <div className="mt-8">{children}</div>}
+            {secondary.label}
+          </Link>
         </div>
       </div>
     </section>
   );
 }
 
-export function HeroActions() {
+export function SectionHeading({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-4">
-      <Link
-        href="/signup"
-        className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-base font-semibold text-primary shadow-lg transition-all duration-200 hover:bg-primary-50"
-      >
-        Book a Session
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-        </svg>
-      </Link>
-      <Link
-        href="/signup"
-        className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/40 bg-white/10 px-6 py-3 text-base font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/20"
-      >
-        Sign Up
-      </Link>
-      <Link
-        href="/how-it-works"
-        className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 py-3 text-base font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/20"
-      >
-        How It Works
-      </Link>
+    <div className="reveal mx-auto max-w-2xl text-center">
+      <h2 className="text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-tight">{title}</h2>
+      {children && <p className="mt-3 text-[17px] leading-relaxed text-muted text-pretty">{children}</p>}
     </div>
   );
 }

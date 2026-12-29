@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
+import { FACEBOOK_URL, SITE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOOTER_LINKS = [
   {
-    heading: "Platform",
+    heading: "Explore",
     links: [
       { href: "/how-it-works", label: "How It Works" },
       { href: "/about", label: "About Us" },
@@ -13,7 +14,7 @@ const FOOTER_LINKS = [
     ],
   },
   {
-    heading: "For Clients",
+    heading: "Your account",
     links: [
       { href: "/login", label: "Sign In" },
       { href: "/signup", label: "Create Account" },
@@ -24,30 +25,24 @@ const FOOTER_LINKS = [
 
 export function PublicFooter() {
   return (
-    <footer className="bg-navy text-white">
-      <div className="container-page py-16">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+    <footer className="container-page pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="glass !rounded-[34px] px-6 py-10 sm:px-10">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
           <div>
-            <Logo
-              imgClassName="h-12 w-12"
-              subtitle="Mental Healthcare Access"
-            />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60">
-              Free mental healthcare access for those who need it most. We coordinate
-              with trusted professional providers so you can focus on your wellbeing.
+            <Logo />
+            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted">
+              A youth-led mental health first response network by the Sangguniang Kabataan of Barangay
+              176-C, Bagong Silang, with professional care from Argao Psych.
             </p>
           </div>
 
           {FOOTER_LINKS.map((group) => (
             <div key={group.heading}>
-              <h3 className="text-sm font-semibold text-white">{group.heading}</h3>
-              <ul className="mt-4 space-y-2.5">
+              <h2 className="text-sm font-semibold">{group.heading}</h2>
+              <ul className="mt-2">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-white/60 transition-colors hover:text-white"
-                    >
+                    <Link href={link.href} className="inline-block py-1.5 text-[15px] text-muted hover:text-primary">
                       {link.label}
                     </Link>
                   </li>
@@ -57,46 +52,24 @@ export function PublicFooter() {
           ))}
 
           <div>
-            <h3 className="text-sm font-semibold text-white">Get in Touch</h3>
-            <p className="mt-4 text-xs text-white/50 leading-relaxed">
-              Reach out to our team for questions, support, or to learn more.
-            </p>
-            <div className="mt-4 space-y-2 text-sm">
-              <p>
-                <a href="mailto:skbarangay176c@gmail.com" className="text-white/80 transition-colors hover:text-white">
-                  skbarangay176c@gmail.com
-                </a>
-              </p>
-              <p>
-                <a href="https://www.facebook.com/SKCouncil176C" target="_blank" rel="noopener noreferrer" className="text-white/80 transition-colors hover:text-white">
-                  facebook.com/SKCouncil176C
-                </a>
-              </p>
+            <h2 className="text-sm font-semibold">Get in touch</h2>
+            <div className="mt-2 text-[15px]">
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="block py-1.5 text-primary">
+                {SUPPORT_EMAIL}
+              </a>
+              <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="block py-1.5 text-primary">
+                facebook.com/SKCouncil176C
+              </a>
             </div>
-            <p className="mt-4 text-xs text-white/40 leading-relaxed">
-              In an emergency, call{" "}
-              <span className="font-semibold text-white/70">911</span> or go to your
+            <p className="mt-3 text-[13px] leading-relaxed text-muted">
+              In an emergency, call <span className="font-semibold text-foreground">911</span> or go to your
               nearest hospital emergency room.
             </p>
           </div>
         </div>
-
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row">
-          <p className="text-sm text-white/40">
-            &copy; {new Date().getFullYear()} Help Is on the Way. All rights reserved.
-          </p>
-          <div className="flex items-center gap-6 text-xs text-white/40">
-            <Link href="/resources" className="transition-colors hover:text-white/70">
-              Resources
-            </Link>
-            <Link href="/contact" className="transition-colors hover:text-white/70">
-              Contact
-            </Link>
-            <Link href="/faq" className="transition-colors hover:text-white/70">
-              FAQ
-            </Link>
-          </div>
-        </div>
+        <p className="mt-10 border-t border-border pt-6 text-[13px] text-muted">
+          &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
+        </p>
       </div>
     </footer>
   );

@@ -1,50 +1,26 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-interface LogoProps {
-  className?: string;
-  imgClassName?: string;
-  showText?: boolean;
-  textClassName?: string;
-  subtitle?: string;
+/** The Kandili mark: two hands reaching around each other. */
+export function Mark({ className, alt = "" }: { className?: string; alt?: string }) {
+  return (
+    <Image src="/brand/mark.svg" alt={alt} width={96} height={96} unoptimized loading="eager" className={cn("size-9", className)} />
+  );
 }
 
-export function Logo({
-  className,
-  imgClassName,
-  showText = true,
-  textClassName,
-  subtitle,
-}: LogoProps) {
+export function Logo({ stacked = false, className }: { stacked?: boolean; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span
-        className={cn(
-          "flex items-center justify-center overflow-hidden rounded-xl bg-white/95 shadow-md",
-          imgClassName
-        )}
-      >
-        <Image
-          src="/images/logo.png"
-          alt="Help Is on the Way logo"
-          width={1024}
-          height={1024}
-          priority
-          className="h-full w-full scale-125 object-cover"
-        />
-      </span>
-      {showText && (
-        <span className="flex flex-col leading-tight">
-          <span className={cn("text-base font-bold text-white", textClassName)}>
-            Help Is on the Way
-          </span>
-          {subtitle && (
-            <span className="text-[11px] font-medium text-white/50">
-              {subtitle}
-            </span>
-          )}
-        </span>
-      )}
+    <span className={cn("inline-flex items-center", stacked ? "flex-col gap-3" : "gap-2.5", className)}>
+      <Mark className={stacked ? "size-20" : "size-10"} />
+      <Image
+        src="/brand/wordmark.webp"
+        alt="Project Kandili"
+        width={420}
+        height={213}
+        unoptimized
+        loading="eager"
+        className={stacked ? "h-14 w-auto" : "h-9 w-auto"}
+      />
     </span>
   );
 }

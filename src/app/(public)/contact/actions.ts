@@ -1,6 +1,6 @@
 "use server";
 
-import { sendMail } from "@/lib/email";
+import { escapeHtml, sendMail } from "@/lib/email";
 
 const CONTACT_INBOX = "skbarangay176c@gmail.com";
 
@@ -20,14 +20,6 @@ const EMPTY_VALUES = { name: "", email: "", message: "" };
 function readField(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 export async function sendContactMessage(
@@ -72,7 +64,7 @@ export async function sendContactMessage(
   const result = await sendMail({
     to: CONTACT_INBOX,
     replyTo: values.email,
-    subject: `Website message from ${values.name}`,
+    subject: `Project Kandili message from ${values.name}`,
     text: `Name: ${values.name}\nEmail: ${values.email}\n\n${values.message}`,
     html: `<p><strong>Name:</strong> ${escapeHtml(values.name)}<br><strong>Email:</strong> ${escapeHtml(values.email)}</p><p style="white-space:pre-wrap;">${escapeHtml(values.message)}</p>`,
   });

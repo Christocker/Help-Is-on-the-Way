@@ -1,6 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
-import { Card } from "@/components/ui/Card";
+import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/Feedback";
+import { getSession } from "@/lib/session";
 import type { Instruction } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Instructions" };
 
 const FALLBACK_INSTRUCTIONS = [
   {
@@ -11,7 +14,7 @@ const FALLBACK_INSTRUCTIONS = [
   {
     title: "How to Book",
     content:
-      "1. Navigate to the Book a Session page.\n2. Select the category that best fits your needs.\n3. Choose a specific event or service.\n4. Review and submit your appointment request. No need to pick a date and time — our team will arrange the schedule for you.",
+      "1. Navigate to the Book a Session page.\n2. Select the category that best fits your needs.\n3. Choose a specific session.\n4. Review and submit your appointment request. No need to pick a date and time, because our team arranges the schedule for you.",
   },
   {
     title: "What Happens After You Submit",
@@ -46,40 +49,24 @@ const FALLBACK_INSTRUCTIONS = [
 ];
 
 export default async function InstructionsPage() {
-  const supabase = await createClient();
-
-  const { data: instructions } = (await supabase
+  const { supabase } = await getSession();
+  const { data } = await supabase
     .from("instructions")
     .select("*")
     .eq("is_active", true)
-    .order("sort_order", { ascending: true })) as {
-    data: Instruction[] | null;
-  };
-
-  const displayInstructions =
-    instructions && instructions.length > 0
-      ? instructions
-      : FALLBACK_INSTRUCTIONS;
+    .order("sort_order", { ascending: true })
+    .returns<Instruction[]>();
+  const items = data?.length ? data : FALLBACK_INSTRUCTIONS;
 
   return (
-    <div className="max-w-3xl space-y-6 fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Instructions</h1>
-        <p className="mt-1 text-muted">
-          Everything you need to know about the booking process.
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {displayInstructions.map((item, index) => (
-          <Card key={index}>
-            <h2 className="text-lg font-semibold text-foreground mb-3">
-              {item.title}
-            </h2>
-            <div className="text-sm text-muted leading-relaxed whitespace-pre-line">
-              {item.content}
-            </div>
-          </Card>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Instructions" subtitle="How booking works, and how to prepare." />
+      <div className="stagger space-y-4">
+        {items.map((item) => (
+          <section key={item.title} className="glass p-5 sm:p-6">
+            <h2 className="text-lg font-bold">{item.title}</h2>
+            <p className="mt-2 whitespace-pre-line leading-relaxed text-muted">{item.content}</p>
+          </section>
         ))}
       </div>
     </div>

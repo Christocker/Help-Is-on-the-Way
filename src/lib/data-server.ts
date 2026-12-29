@@ -1,38 +1,25 @@
-import { createClient } from "@/lib/supabase/server";
-import type { Category, Event } from "@/lib/types";
+import { createClient } from "@supabase/supabase-js";
+import type { Category } from "@/lib/types";
 
-// Fetch active categories from the database (used by public/booking pages).
-// Falls back to an empty list if the DB isn't configured or errors.
+/**
+ * Active categories for the public home page. Uses the anonymous client, not
+ * the cookie-based one, so the page can be cached and served instantly.
+ */
 export async function fetchCategoriesFromDb(): Promise<Category[]> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("categories")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .returns<Category[]>();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return [];
 
-    if (error) return [];
-    return data ?? [];
-  } catch {
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false } })
+    .from("categories")
+    .select("*")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .returns<Category[]>();
+
+  if (error) {
+    console.error("Could not load categories:", error.message);
     return [];
   }
-}
-
-export async function fetchEventsFromDb(): Promise<Event[]> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("events")
-      .select("*")
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .returns<Event[]>();
-
-    if (error) return [];
-    return data ?? [];
-  } catch {
-    return [];
-  }
+  return data ?? [];
 }

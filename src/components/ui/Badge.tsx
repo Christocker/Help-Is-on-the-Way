@@ -1,42 +1,36 @@
-interface BadgeProps {
-  variant?: "default" | "success" | "warning" | "error" | "info";
-  children: React.ReactNode;
-  className?: string;
-  dot?: boolean;
-}
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+export type BadgeVariant = "default" | "success" | "warning" | "error" | "info";
+
+const VARIANTS: Record<BadgeVariant, string> = {
+  default: "bg-foreground/[0.07] text-muted",
+  success: "bg-accent/[0.12] text-accent",
+  warning: "bg-warning/[0.13] text-warning",
+  error: "bg-destructive/[0.1] text-destructive",
+  info: "bg-primary-light/[0.16] text-primary-700",
+};
 
 export function Badge({
   variant = "default",
   children,
-  className = "",
+  className,
   dot = false,
-}: BadgeProps) {
-  const variants = {
-    default: "bg-gray-100 text-gray-800 border-gray-200",
-    success: "bg-green-100 text-green-800 border-green-200",
-    warning: "bg-orange-100 text-orange-800 border-orange-200",
-    error: "bg-red-100 text-red-800 border-red-200",
-    info: "bg-violet-100 text-violet-800 border-violet-200",
-  };
-
-  const dots = {
-    default: "bg-gray-500",
-    success: "bg-green-500",
-    warning: "bg-orange-500",
-    error: "bg-red-500",
-    info: "bg-violet-500",
-  };
-
+}: {
+  variant?: BadgeVariant;
+  children: ReactNode;
+  className?: string;
+  dot?: boolean;
+}) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${variants[variant]} ${className}`}
-    >
-      {dot && (
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${dots[variant]}`}
-          aria-hidden="true"
-        />
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-none",
+        VARIANTS[variant],
+        className
       )}
+    >
+      {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
     </span>
   );

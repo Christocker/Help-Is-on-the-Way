@@ -6,7 +6,7 @@ import nodemailer from "nodemailer";
 //   SMTP_PORT=465
 //   SMTP_USER=<your gmail>
 //   SMTP_PASS=<app password>
-//   EMAIL_FROM="Help Is on the Way <skbarangay176c@gmail.com>"
+//   EMAIL_FROM="Project Kandili <skbarangay176c@gmail.com>"
 
 function transporter() {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
@@ -23,6 +23,10 @@ function transporter() {
     port,
     secure: port === 465,
     auth: { user, pass },
+    // Fail within seconds when the mail server can't be reached.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
 }
 
@@ -44,7 +48,7 @@ export async function sendMail({ to, subject, html, text, replyTo }: SendMailOpt
   }
 
   const from =
-    process.env.EMAIL_FROM || "Help Is on the Way <skbarangay176c@gmail.com>";
+    process.env.EMAIL_FROM || "Project Kandili <skbarangay176c@gmail.com>";
 
   try {
     const info = await transport.sendMail({ from, to, subject, html, text, replyTo });
@@ -58,14 +62,24 @@ export async function sendMail({ to, subject, html, text, replyTo }: SendMailOpt
   }
 }
 
+/** Makes user-provided text safe to place inside HTML. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 // Plain-text fallback generator for accessibility/spam filters.
 export function textFromHtml(html: string): string {
   return html
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }

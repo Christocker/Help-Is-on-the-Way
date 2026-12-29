@@ -27,12 +27,7 @@ export default async function AuthConfirmPage({
   // If we didn't come from a successful exchange and the email isn't
   // confirmed, we can't show the success page — redirect to verify.
   if (!isVerified && !user.email_confirmed_at) {
-    const dest = new URL(
-      "/auth/verify",
-      "https://help-is-on-the-way.vercel.app"
-    );
-    if (user.email) dest.searchParams.set("email", user.email);
-    redirect(`${dest.pathname}${dest.search}`);
+    redirect(user.email ? `/auth/verify?email=${encodeURIComponent(user.email)}` : "/auth/verify");
   }
 
   const { data: profile } = await supabase

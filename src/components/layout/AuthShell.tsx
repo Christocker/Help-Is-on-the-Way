@@ -1,45 +1,38 @@
-interface AuthShellProps {
-  title: string;
-  subtitle?: string;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-  compact?: boolean;
-}
-
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { Logo } from "@/components/layout/Logo";
+import { GlassIcon, type IconName, type Tone } from "@/components/ui/Icon";
 
 export function AuthShell({
   title,
   subtitle,
   icon,
+  tone,
   children,
   footer,
-}: AuthShellProps) {
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  icon?: IconName;
+  tone?: Tone;
+  children?: ReactNode;
+  footer?: ReactNode;
+}) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-navy via-primary-900 to-primary-700 px-4 py-8 sm:px-6 sm:py-10">
-      <div className="absolute inset-0 bg-dots opacity-40" aria-hidden="true" />
-      <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-accent-light/20 blur-3xl" aria-hidden="true" />
-      <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-primary-light/20 blur-3xl" aria-hidden="true" />
-
-      <div className="relative w-full max-w-md rounded-2xl bg-card p-6 sm:p-8 fade-in card-elevation-lg">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <Logo
-            imgClassName="h-16 w-16"
-            textClassName="text-navy"
-            subtitle="Mental Healthcare Access"
-          />
-          <div className="mt-4 flex items-center gap-2">
-            {icon}
-            <h1 className="text-left text-2xl font-bold text-foreground">{title}</h1>
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="stagger w-full max-w-[440px]">
+        <Link href="/" className="press mx-auto mb-7 flex w-fit" aria-label="Project Kandili home">
+          <Logo stacked />
+        </Link>
+        <div className="glass !rounded-[30px] p-6 sm:p-8">
+          <div className="mb-6 text-center">
+            {icon && <GlassIcon name={icon} tone={tone} className="pop mb-4 !size-14" />}
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{title}</h1>
+            {subtitle && <p className="mt-2 text-[15px] leading-relaxed text-muted">{subtitle}</p>}
           </div>
-          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+          {children}
         </div>
-
-        {children}
-        {footer && (
-          <div className="mt-6 border-t border-border pt-5">{footer}</div>
-        )}
+        {footer && <div className="mt-6 text-center text-[15px] text-muted">{footer}</div>}
       </div>
     </main>
   );

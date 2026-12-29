@@ -1,47 +1,47 @@
-import { AuthShell } from "@/components/layout/AuthShell";
-import { signIn } from "@/app/auth/actions";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { AuthShell } from "@/components/layout/AuthShell";
+import { Notice } from "@/components/ui/Feedback";
+import { safePath } from "@/lib/site";
 import { LoginForm } from "./LoginForm";
 
-interface LoginPageProps {
-  searchParams: Promise<{ error?: string; message?: string }>;
-}
+export const metadata: Metadata = { title: "Sign In" };
 
-export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { error, message } = await searchParams;
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; message?: string; redirect?: string }>;
+}) {
+  const { error, message, redirect } = await searchParams;
+  const next = safePath(redirect);
 
   return (
     <AuthShell
-      title="Sign in to your account"
-      subtitle="Welcome back. Access your appointments and book new sessions."
+      title="Welcome back"
+      subtitle="Sign in to see your appointments and book new sessions."
       footer={
-        <p className="text-center text-sm text-muted">
+        <>
           Don&apos;t have an account?{" "}
           <Link
-            href="/signup"
-            className="font-medium text-primary hover:text-primary-dark transition-colors"
+            href={next ? `/signup?redirect=${encodeURIComponent(next)}` : "/signup"}
+            className="font-semibold text-primary"
           >
             Sign Up
           </Link>
-        </p>
+        </>
       }
     >
       {message && (
-        <div className="mb-6 rounded-lg bg-primary-50 border border-primary-100 px-4 py-3 text-sm text-primary-800">
+        <Notice type="info" className="mb-5">
           {message}
-        </div>
+        </Notice>
       )}
-
       {error && (
-        <div
-          className="mb-6 rounded-lg bg-destructive-light border border-red-200 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
+        <Notice type="error" className="mb-5">
           {error}
-        </div>
+        </Notice>
       )}
-
-      <LoginForm action={signIn} />
+      <LoginForm redirectTo={next} />
     </AuthShell>
   );
 }

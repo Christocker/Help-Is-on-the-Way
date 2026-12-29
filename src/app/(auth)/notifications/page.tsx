@@ -1,149 +1,72 @@
-import { createClient } from "@/lib/supabase/server";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Skeleton } from "@/components/ui/Loading";
-import { formatDate, formatTime } from "@/lib/utils";
-import { revalidatePath } from "next/cache";
+import type { Metadata } from "next";
+import { EmptyState, PageHeader } from "@/components/ui/Feedback";
+import { SubmitButton } from "@/components/ui/SubmitButton";
+import { getSession } from "@/lib/session";
 import type { Notification } from "@/lib/types";
+import { cn, formatDateTime } from "@/lib/utils";
+import { markRead } from "./actions";
 
-async function markAllAsRead(userId: string) {
-  "use server";
-
-  const supabase = await createClient();
-
-  await supabase
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("client_id", userId)
-    .eq("is_read", false);
-
-  revalidatePath("/notifications");
-}
-
-async function markAsRead(notificationId: string) {
-  "use server";
-
-  const supabase = await createClient();
-
-  await supabase
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("id", notificationId);
-
-  revalidatePath("/notifications");
-}
+export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { supabase, user } = await getSession();
   if (!user) return null;
 
-  const { data: notifications } = (await supabase
+  const { data: notifications, error } = await supabase
     .from("notifications")
     .select("*")
     .eq("client_id", user.id)
-    .order("created_at", { ascending: false })) as {
-    data: Notification[] | null;
-  };
+    .order("created_at", { ascending: false })
+    .limit(100)
+    .returns<Notification[]>();
+  if (error) throw new Error(error.message);
 
-  const hasUnread = notifications?.some((n) => !n.is_read) ?? false;
-
-  return (
-    <div className="max-w-2xl space-y-6 fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Notifications
-          </h1>
-          <p className="mt-1 text-muted">
-            Stay updated on your appointment status.
-          </p>
-        </div>
-        {hasUnread && notifications && notifications.length > 0 && (
-          <form action={markAllAsRead.bind(null, user.id)}>
-            <button
-              type="submit"
-              className="text-sm text-primary hover:text-primary-dark font-medium cursor-pointer transition-colors"
-            >
-              Mark all as read
-            </button>
-          </form>
-        )}
-      </div>
-
-      {!notifications || notifications.length === 0 ? (
-        <Card className="text-center py-12">
-          <p className="text-muted">
-            You don&apos;t have any notifications yet.
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {notifications.map((notification) => (
-            <Card
-              key={notification.id}
-              className={
-                !notification.is_read
-                  ? "border-l-4 border-l-primary"
-                  : undefined
-              }
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
-                    {!notification.is_read && (
-                      <Badge variant="info" dot>
-                        New
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-sm text-foreground leading-relaxed">
-                    {notification.message}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {formatDate(notification.created_at)} at{" "}
-                    {formatTime(
-                      new Date(notification.created_at).toTimeString().slice(0, 5)
-                    )}
-                  </p>
-                </div>
-                {!notification.is_read && (
-                  <form action={markAsRead.bind(null, notification.id)}>
-                    <button
-                      type="submit"
-                      className="text-xs text-primary hover:text-primary-dark font-medium cursor-pointer transition-colors shrink-0"
-                    >
-                      Mark read
-                    </button>
-                  </form>
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function NotificationsSkeleton() {
   return (
     <div className="max-w-2xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-5 w-64 mt-2" />
-        </div>
-      </div>
-      <div className="space-y-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <PageHeader
+        title="Notifications"
+        subtitle="Updates about your appointments."
+        action={
+          notifications?.some((n) => !n.is_read) && (
+            <form action={markRead.bind(null, null)}>
+              <SubmitButton variant="secondary" size="sm">
+                Mark all as read
+              </SubmitButton>
+            </form>
+          )
+        }
+      />
+
+      {!notifications?.length ? (
+        <EmptyState icon="bell" title="You're all caught up">
+          We&apos;ll let you know here when something changes.
+        </EmptyState>
+      ) : (
+        <ul className="rise glass rows rows-long overflow-hidden">
+          {notifications.map((n) => (
+            <li key={n.id} className="flex items-start gap-3 px-5 py-4">
+              <span
+                className={cn("mt-2 size-2.5 shrink-0 rounded-full", n.is_read ? "bg-transparent" : "bg-primary-light")}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className={cn("leading-relaxed", !n.is_read && "font-semibold")}>
+                  {!n.is_read && <span className="sr-only">Unread: </span>}
+                  {n.message}
+                </p>
+                <p className="mt-0.5 text-[13px] text-muted">{formatDateTime(n.created_at)}</p>
+              </div>
+              {!n.is_read && (
+                <form action={markRead.bind(null, n.id)}>
+                  <SubmitButton variant="ghost" size="sm" className="-mr-2 px-2">
+                    Mark read
+                  </SubmitButton>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

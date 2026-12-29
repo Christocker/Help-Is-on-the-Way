@@ -1,76 +1,65 @@
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "@/lib/utils";
-import { ButtonHTMLAttributes, forwardRef } from "react";
+import { Spinner } from "@/components/ui/Loading";
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "destructive";
-  size?: "sm" | "md" | "lg";
-  isLoading?: boolean;
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "white";
+type Size = "sm" | "md" | "lg";
+
+const VARIANTS: Record<Variant, string> = {
+  primary: "btn-primary",
+  secondary: "bg-primary/[0.1] text-primary",
+  outline: "bg-white/80 text-foreground shadow-[inset_0_0_0_0.5px_var(--line),0_1px_2px_rgb(60_25_120/0.06)]",
+  ghost: "text-primary",
+  destructive: "btn-destructive",
+  white: "bg-white text-primary shadow-[0_8px_20px_-10px_rgb(30_10_70/0.6)]",
+};
+
+const SIZES: Record<Size, string> = {
+  sm: "min-h-9 gap-1.5 px-4 text-sm",
+  md: "min-h-11 gap-2 px-5 text-[15px]",
+  lg: "min-h-[50px] gap-2 px-7 text-base",
+};
+
+/** Same look for <Link> and <a>, without nesting a button inside a link. */
+export function buttonStyles({
+  variant = "primary",
+  size = "md",
+  className,
+}: { variant?: Variant; size?: Size; className?: string } = {}) {
+  return cn(
+    "press inline-flex items-center justify-center rounded-full text-center font-semibold leading-tight",
+    "disabled:cursor-not-allowed disabled:opacity-50",
+    VARIANTS[variant],
+    SIZES[size],
+    className
+  );
 }
 
-const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    { className, variant = "primary", size = "md", isLoading, children, disabled, ...props },
-    ref
-  ) => {
-    const baseStyles =
-      "inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  size?: Size;
+  isLoading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+}
 
-    const variants = {
-      primary:
-        "bg-primary text-white hover:bg-primary-dark focus-visible:outline-primary-light shadow-sm",
-      secondary:
-        "bg-primary-50 text-primary-800 hover:bg-primary-100 focus-visible:outline-primary-light",
-      outline:
-        "border border-border text-foreground hover:bg-surface focus-visible:outline-primary-light bg-white",
-      ghost:
-        "text-muted hover:text-foreground hover:bg-surface focus-visible:outline-primary-light",
-      destructive:
-        "bg-destructive text-white hover:bg-red-700 focus-visible:outline-red-400 shadow-sm",
-    };
-
-    const sizes = {
-      sm: "text-sm px-3 py-1.5 gap-1.5",
-      md: "text-sm px-4 py-2.5 gap-2",
-      lg: "text-base px-6 py-3 gap-2",
-    };
-
-    return (
-      <button
-        ref={ref}
-        className={cn(baseStyles, variants[variant], sizes[size], className)}
-        disabled={disabled || isLoading}
-        {...props}
-      >
-        {isLoading && (
-          <svg
-            className="animate-spin h-4 w-4"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-        )}
-        {children}
-      </button>
-    );
-  }
-);
-
-Button.displayName = "Button";
-
-export { Button };
-export type { ButtonProps };
+export function Button({
+  className,
+  variant,
+  size,
+  isLoading,
+  children,
+  disabled,
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      className={buttonStyles({ variant, size, className })}
+      disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
+      {...props}
+    >
+      {isLoading && <Spinner className="size-4 text-current" />}
+      {children}
+    </button>
+  );
+}

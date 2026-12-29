@@ -5,12 +5,29 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
+// The barangay's clock, whatever timezone the server or device uses.
+export const TIME_ZONE = "Asia/Manila";
+
+export function formatDate(value: string, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(value).toLocaleDateString("en-US", {
+    ...(options ?? { year: "numeric", month: "long", day: "numeric" }),
+    timeZone: TIME_ZONE,
   });
+}
+
+/** Date and time of a timestamp, e.g. "December 29, 2026 at 3:05 PM". */
+export function formatDateTime(value: string): string {
+  const time = new Date(value).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  });
+  return `${formatDate(value)} at ${time}`;
+}
+
+/** Today's date in Manila as YYYY-MM-DD. */
+export function todayInManila(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 }
 
 export function formatTime(timeString: string): string {
@@ -21,10 +38,23 @@ export function formatTime(timeString: string): string {
   return `${displayHour}:${minutes} ${ampm}`;
 }
 
+/** "1h 30m" style label for a length in minutes. */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours}h`, rest && `${rest}m`].filter(Boolean).join(" ");
+}
+
+/** Schedule of an appointment, or a placeholder while staff arrange it. */
+export function formatSchedule(date: string | null, time: string | null): string {
+  if (!date) return "To be arranged";
+  return time ? `${formatDate(date)} at ${formatTime(time)}` : formatDate(date);
+}
+
 export function getInitials(name: string): string {
   return name
-    .split(" ")
-    .map((n) => n[0])
+    .split(/\s+/)
+    .map((n) => n[0] ?? "")
     .join("")
     .toUpperCase()
     .substring(0, 2);
@@ -58,19 +88,6 @@ export function isValidPhilippineMobile(phone: string): boolean {
     (digits.length === 12 && digits.startsWith("63")) ||
     (digits.length === 13 && digits.startsWith("63"))
   );
-}
-
-// Title-cases a name: every word gets a capitalized first letter.
-// e.g. "jUAN dELA CRUZ" -> "Juan Dela Cruz"
-export function capitalizeName(input: string): string {
-  return input
-    .trim()
-    .split(/\s+/)
-    .map((word) => {
-      if (!word) return word;
-      return word[0].toUpperCase() + word.slice(1).toLowerCase();
-    })
-    .join(" ");
 }
 
 // Uppercases an entire name (ALL CAPS), preserving single spaces between words.

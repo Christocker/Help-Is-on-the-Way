@@ -1,128 +1,64 @@
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Skeleton } from "@/components/ui/Loading";
-import { Button } from "@/components/ui/Button";
-import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTime } from "@/lib/utils";
-import {
-  STATUS_LABELS,
-  STATUS_DESCRIPTIONS,
-  type AppointmentStatus,
-  type AppointmentWithDetails,
-} from "@/lib/types";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
+import { buttonStyles } from "@/components/ui/Button";
+import { EmptyState, PageHeader } from "@/components/ui/Feedback";
+import { Icon } from "@/components/ui/Icon";
+import { getSession } from "@/lib/session";
+import { CLIENT_APPOINTMENT_COLUMNS, STATUS_DESCRIPTIONS, STATUS_LABELS, STATUS_VARIANTS, type ClientAppointment } from "@/lib/types";
+import { formatDate, formatSchedule } from "@/lib/utils";
 
-function statusBadgeVariant(
-  status: AppointmentStatus
-): "default" | "success" | "warning" | "error" | "info" {
-  switch (status) {
-    case "confirmed":
-    case "completed":
-      return "success";
-    case "cancelled":
-      return "error";
-    case "rescheduled":
-      return "warning";
-    case "under_review":
-    case "submitted":
-      return "info";
-    default:
-      return "default";
-  }
-}
+export const metadata: Metadata = { title: "My Appointments" };
 
 export default async function AppointmentsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { supabase, user } = await getSession();
   if (!user) return null;
 
-  const { data: appointments } = (await supabase
+  const { data: appointments, error } = await supabase
     .from("appointments")
-    .select("*, categories(*), events(*)")
+    .select(CLIENT_APPOINTMENT_COLUMNS)
     .eq("client_id", user.id)
-    .order("created_at", { ascending: false })) as {
-    data: AppointmentWithDetails[] | null;
-  };
+    .order("created_at", { ascending: false })
+    .returns<ClientAppointment[]>();
+  if (error) throw new Error(error.message);
 
   return (
-    <div className="space-y-6 fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">
-          My Appointments
-        </h1>
-        <p className="mt-1 text-muted">
-          View and track all your appointment requests.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="My Appointments" subtitle="Track every request from here." />
 
-      {!appointments || appointments.length === 0 ? (
-        <Card className="text-center py-12">
-          <p className="text-muted mb-4">
-            You don&apos;t have any appointments yet.
-          </p>
-          <Link href="/book">
-            <Button>Book a Session</Button>
-          </Link>
-        </Card>
+      {!appointments?.length ? (
+        <EmptyState
+          icon="calendar"
+          title="No appointments yet"
+          action={
+            <Link href="/book" className={buttonStyles()}>
+              Book a Session
+            </Link>
+          }
+        >
+          Your requests and their schedules will show up here.
+        </EmptyState>
       ) : (
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           {appointments.map((appt) => (
-            <Card key={appt.id} hover>
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                <div className="space-y-2 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge
-                      variant={statusBadgeVariant(appt.status)}
-                      dot
-                    >
-                      {STATUS_LABELS[appt.status]}
-                    </Badge>
-                  </div>
-                  <h3 className="font-semibold text-foreground">
-                    {appt.events?.name ?? "Unknown Event"}
-                  </h3>
-                  <p className="text-sm text-muted">
-                    {appt.categories?.name ?? "Unknown Category"}
-                  </p>
-                  <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                    <span className="text-muted">
-                      Schedule:{" "}
-                      <span className="font-medium text-foreground">
-                        {appt.requested_date && appt.requested_time
-                          ? `${formatDate(appt.requested_date)} at ${formatTime(appt.requested_time)}`
-                          : "To be arranged"}
-                      </span>
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted mt-1">
-                    {STATUS_DESCRIPTIONS[appt.status]}
-                  </p>
-                </div>
+            <article key={appt.id} className="glass p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant={STATUS_VARIANTS[appt.status]} dot>
+                  {STATUS_LABELS[appt.status]}
+                </Badge>
+                <span className="text-[13px] text-muted">Requested {formatDate(appt.created_at)}</span>
               </div>
-            </Card>
+              <h2 className="mt-3 text-lg font-bold leading-snug">{appt.events?.name ?? "Session"}</h2>
+              <p className="text-[15px] text-muted">{appt.categories?.name}</p>
+              <p className="mt-3 flex items-center gap-2 text-[15px] font-semibold text-primary">
+                <Icon name="clock" className="size-[18px]" />
+                {formatSchedule(appt.requested_date, appt.requested_time)}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{STATUS_DESCRIPTIONS[appt.status]}</p>
+            </article>
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-export function AppointmentsSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-5 w-64 mt-2" />
-      </div>
-      <div className="space-y-4">
-        <Skeleton className="h-36 w-full" />
-        <Skeleton className="h-36 w-full" />
-        <Skeleton className="h-36 w-full" />
-      </div>
     </div>
   );
 }

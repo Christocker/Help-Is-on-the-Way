@@ -1,105 +1,55 @@
-import { cn } from "@/lib/utils";
-import { forwardRef, useId } from "react";
+"use client";
 
-interface PhoneInputProps {
-  id?: string;
+import { FieldShell } from "@/components/ui/Field";
+
+export function PhoneInput({
+  id,
+  name,
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+}: {
+  id: string;
   name?: string;
-  label?: string;
+  label: string;
   value: string;
   onChange: (value: string) => void;
   hint?: string;
   error?: string;
-  required?: boolean;
-  autoComplete?: string;
-  className?: string;
-}
+}) {
+  // Show only the local digits after the fixed +63 prefix. Pasted numbers may
+  // carry a leading 63 or 0.
+  const local = (raw: string) => {
+    const digits = raw.replace(/\D/g, "");
+    return (digits.length > 10 ? digits.replace(/^(63|0)/, "") : digits).slice(0, 10);
+  };
+  const shown = value.startsWith("+63") ? value.slice(3).replace(/\D/g, "").slice(0, 10) : local(value);
 
-export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
-  (
-    {
-      id,
-      name,
-      label,
-      value,
-      onChange,
-      hint,
-      error,
-      required,
-      autoComplete,
-      className,
-    },
-    ref
-  ) => {
-    const generatedId = useId();
-    const inputId = id ?? generatedId;
-
-    // Extract the local digits after the fixed +63 prefix.
-    const digits = value.replace(/\D/g, "");
-    const local = digits.startsWith("63") ? digits.slice(2) : digits;
-    const localValue = local.slice(0, 10);
-
-    function handleChange(raw: string) {
-      const next = raw.replace(/\D/g, "").slice(0, 10);
-      onChange(`+63${next}`);
-    }
-
-    return (
-      <div className="w-full">
-        {label && (
-          <label
-            htmlFor={inputId}
-            className="block text-sm font-medium text-foreground mb-1.5"
-          >
-            {label}
-            {required && <span className="text-destructive"> *</span>}
-          </label>
-        )}
-        <div
-          className={cn(
-            "flex items-stretch overflow-hidden rounded-lg border bg-white transition-colors duration-200",
-            "focus-within:ring-2 focus-within:ring-primary-light/40 focus-within:border-primary-light",
-            error
-              ? "border-red-300"
-              : "border-border"
-          )}
-        >
-          <span
-            className="flex items-center border-r border-border bg-surface px-3.5 text-sm font-semibold text-muted select-none"
-            aria-hidden="true"
-          >
-            +63
-          </span>
-          <input
-            ref={ref}
-            id={inputId}
-            name={name}
-            type="tel"
-            inputMode="numeric"
-            value={localValue}
-            onChange={(e) => handleChange(e.target.value)}
-            placeholder="917 123 4567"
-            autoComplete={autoComplete ?? "tel-national"}
-            aria-label={label ? `${label} (without country code)` : "Phone number"}
-            className={cn(
-              "w-full min-w-0 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-light",
-              "focus:outline-none",
-              className
-            )}
-          />
-        </div>
-        {hint && !error && (
-          <p id={`${inputId}-hint`} className="mt-1 text-xs text-muted">
-            {hint}
-          </p>
-        )}
-        {error && (
-          <p id={`${inputId}-error`} className="mt-1 text-xs text-destructive">
-            {error}
-          </p>
-        )}
+  return (
+    <FieldShell id={id} label={label} error={error} hint={hint}>
+      <div className="field flex items-center gap-3 !py-0" aria-invalid={error ? true : undefined}>
+        <span className="select-none font-semibold text-muted" aria-hidden="true">
+          +63
+        </span>
+        <input
+          id={id}
+          name={name}
+          type="tel"
+          inputMode="numeric"
+          value={shown}
+          onChange={(e) => {
+            const next = local(e.target.value);
+            onChange(next ? `+63${next}` : "");
+          }}
+          placeholder="917 123 4567"
+          autoComplete="tel-national"
+          aria-label={`${label} (without country code)`}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          className="h-12 w-full min-w-0 bg-transparent outline-none placeholder:text-muted-light"
+        />
       </div>
-    );
-  }
-);
-
-PhoneInput.displayName = "PhoneInput";
+    </FieldShell>
+  );
+}

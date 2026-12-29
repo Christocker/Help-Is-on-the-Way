@@ -1,0 +1,19 @@
+[Unit]
+Description=Separate Tailscale connection for Project Kandili (public address "kandili")
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+# Runs beside the system Tailscale and the one for Solis and shares nothing with
+# them: own identity, own socket, no changes to the laptop's network.
+StateDirectory=kandili-tailscale
+StateDirectoryMode=0700
+RuntimeDirectory=kandili-tailscale
+RuntimeDirectoryMode=0700
+ExecStart=/usr/sbin/tailscaled --tun=userspace-networking --statedir=%S/kandili-tailscale --socket=%t/kandili-tailscale/tailscaled.sock --port=0
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

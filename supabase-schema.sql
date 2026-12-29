@@ -1,4 +1,4 @@
--- Help Is on the Way - Database Schema
+-- Project Kandili - Database Schema
 -- Run this in your Supabase SQL Editor
 
 -- Enable UUID generation
@@ -191,7 +191,7 @@ CREATE POLICY "Users can update their own profile"
 
 CREATE POLICY "Users can insert their own profile"
   ON profiles FOR INSERT
-  WITH CHECK (auth.uid() = id);
+  WITH CHECK (auth.uid() = id AND role = 'client');
 
 -- Categories policies
 CREATE POLICY "Anyone can view active categories"
@@ -262,23 +262,18 @@ CREATE POLICY "Admins can manage notifications"
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER AS $$
 DECLARE
+  meta JSONB := COALESCE(NEW.raw_user_meta_data, '{}'::jsonb);
   full_name_value TEXT;
 BEGIN
-  full_name_value := COALESCE(
-    NULLIF(NEW.raw_user_meta_data->>'first_name', ''),
-    ''
-  ) || CASE
-    WHEN COALESCE(NEW.raw_user_meta_data->>'middle_name', '') <> '' THEN
-      ' ' || NEW.raw_user_meta_data->>'middle_name'
-    ELSE ''
-  END || CASE
-    WHEN COALESCE(NEW.raw_user_meta_data->>'last_name', '') <> '' THEN
-      ' ' || NEW.raw_user_meta_data->>'last_name'
-    ELSE ''
-  END;
-
-  IF NULLIF(full_name_value, '') IS NULL THEN
-    full_name_value := COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email);
+  -- concat_ws skips the parts that are missing.
+  full_name_value := concat_ws(
+    ' ',
+    NULLIF(meta->>'first_name', ''),
+    NULLIF(meta->>'middle_name', ''),
+    NULLIF(meta->>'last_name', '')
+  );
+  IF full_name_value = '' THEN
+    full_name_value := COALESCE(NULLIF(meta->>'full_name', ''), NEW.email);
   END IF;
 
   INSERT INTO public.profiles (id, full_name, email, contact_number, role)
@@ -286,12 +281,12 @@ BEGIN
     NEW.id,
     full_name_value,
     NEW.email,
-    NULLIF(NEW.raw_user_meta_data->>'contact_number', ''),
+    NULLIF(meta->>'contact_number', ''),
     'client'
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 CREATE OR REPLACE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
@@ -310,3 +305,6 @@ INSERT INTO categories (name, slug, description, image_url, sort_order) VALUES
   ('Psychotherapy with Senior Psychologists', 'psychotherapy-with-senior-psychologists', 'Expert-led one-on-one therapy for clients seeking deeper clinical support, personalized intervention, and guidance from psychologists with advanced experience in complex mental health concerns.', '/images/categories/category-6.jpg', 6);
 
 -- Note: Events will be inserted after categories exist. Use the IDs from the above insert to link events.
+
+-- After this file, run supabase-kandili-migration.sql. It tightens what clients
+-- can read and write, and creates the photo storage bucket.

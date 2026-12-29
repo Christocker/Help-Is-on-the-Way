@@ -1,22 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { resendVerificationEmail } from "@/app/auth/actions";
 import { Button } from "@/components/ui/Button";
+import { Notice, type Message } from "@/components/ui/Feedback";
+import { Input } from "@/components/ui/Field";
 
 const COOLDOWN_SECONDS = 60;
 
-export function ResendVerification({
-  email: initialEmail = "",
-}: {
-  email?: string;
-}) {
+export function ResendVerification({ email: initialEmail = "" }: { email?: string }) {
   const [email, setEmail] = useState(initialEmail);
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
-    "idle"
-  );
-  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
   const [alreadyVerified, setAlreadyVerified] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -29,88 +25,53 @@ export function ResendVerification({
   async function handleResend() {
     const trimmed = email.trim();
     if (!trimmed) {
-      setStatus("error");
-      setMessage("Please enter your email address first.");
+      setMessage({ type: "error", text: "Please enter your email address first." });
       return;
     }
-    setStatus("sending");
-    setMessage("");
+    setSending(true);
+    setMessage(null);
     setAlreadyVerified(false);
-    const result = await resendVerificationEmail(trimmed);
-    if (result.ok) {
-      setStatus("sent");
-      setMessage("Verification email sent! Please check your inbox and spam folder.");
-      setCooldown(COOLDOWN_SECONDS);
-    } else {
-      setStatus("error");
-      setMessage(result.error ?? "Could not resend the email. Please try again.");
-      if (result.code === "already_verified") {
-        setAlreadyVerified(true);
+    try {
+      const result = await resendVerificationEmail(trimmed);
+      if (result.ok) {
+        setMessage({ type: "success", text: "Verification email sent. Please check your inbox and spam folder." });
+        setCooldown(COOLDOWN_SECONDS);
+      } else {
+        setMessage({ type: "error", text: result.error ?? "Could not resend the email. Please try again." });
+        setAlreadyVerified(result.code === "already_verified");
+        if (result.retryAfter) setCooldown(Math.min(result.retryAfter, COOLDOWN_SECONDS));
       }
-      if (result.retryAfter) {
-        setCooldown(Math.min(result.retryAfter, COOLDOWN_SECONDS));
-      }
+    } catch {
+      setMessage({ type: "error", text: "Could not reach the server. Please try again." });
     }
+    setSending(false);
   }
 
   return (
     <div className="space-y-3">
       {!initialEmail && (
-        <div className="text-left">
-          <label
-            htmlFor="resend-email"
-            className="block text-sm font-medium text-foreground mb-1.5"
-          >
-            Email address
-          </label>
-          <input
-            id="resend-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="w-full rounded-lg border border-border px-3.5 py-2.5 text-sm transition-colors duration-200 placeholder:text-muted-light focus:outline-none focus:ring-2 focus:ring-primary-light/40 focus:border-primary-light"
-          />
-        </div>
+        <Input
+          id="resend-email"
+          type="email"
+          label="Email address"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
+        />
       )}
-
-      <Button
-        type="button"
-        variant="primary"
-        size="lg"
-        className="w-full"
-        isLoading={status === "sending"}
-        disabled={status === "sending" || cooldown > 0}
-        onClick={handleResend}
-      >
-        {status === "sending"
-          ? "Sending…"
-          : cooldown > 0
-            ? `Resend available in ${cooldown} seconds`
-            : "Resend Verification Email"}
+      <Button size="lg" className="w-full" type="button" isLoading={sending} disabled={cooldown > 0} onClick={handleResend}>
+        {cooldown > 0 ? `Send again in ${cooldown}s` : "Resend Verification Email"}
       </Button>
-
-      {status === "sent" && (
-        <p
-          className="rounded-lg bg-accent-50 border border-accent/20 px-4 py-3 text-sm text-accent"
-          role="status"
-        >
-          {message}
-        </p>
-      )}
-
-      {status === "error" && (
-        <div className="rounded-lg bg-destructive-light border border-red-200 px-4 py-3 text-sm text-destructive" role="alert">
-          <p>{message}</p>
+      {message && (
+        <Notice type={message.type}>
+          {message.text}
           {alreadyVerified && (
-            <Link
-              href="/login"
-              className="mt-2 inline-block font-semibold text-primary hover:text-primary-dark transition-colors"
-            >
+            <Link href="/login" className="mt-1 block font-semibold text-primary">
               Go to Sign In
             </Link>
           )}
-        </div>
+        </Notice>
       )}
     </div>
   );

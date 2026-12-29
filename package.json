@@ -1,11 +1,12 @@
 {
-  "name": "help-is-on-the-way",
+  "name": "project-kandili",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "laptop": "next start --hostname 127.0.0.1 --port 3100",
     "lint": "eslint"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
     "nodemailer": "^11.4.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {

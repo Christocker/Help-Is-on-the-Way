@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
+import { safePath, siteUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams, origin: requestOrigin } = new URL(request.url);
+  // Behind a proxy the request's own origin is the internal address.
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ? siteUrl() : requestOrigin;
   const code = searchParams.get("code");
   const token_hash = searchParams.get("token_hash");
   const type = searchParams.get("type");
-  const next = searchParams.get("next") ?? "/";
   const error_code = searchParams.get("error_code");
   const error_description = searchParams.get("error_description") ?? "";
 
   // Only allow local redirects to avoid open-redirect vulnerabilities.
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const safeNext = safePath(searchParams.get("next")) ?? "/";
   const redirectTo = `${origin}${safeNext}`;
 
   const supabase = await createClient();

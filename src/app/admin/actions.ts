@@ -1,382 +1,317 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { createClient as createBrowserSdk } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
+import { appointmentEmail } from "@/lib/appointment-email";
 import { sendMail, textFromHtml } from "@/lib/email";
-import { STATUS_LABELS, STATUS_DESCRIPTIONS } from "@/lib/types";
-import type { AppointmentStatus } from "@/lib/types";
+import { getSession } from "@/lib/session";
+import { createServiceClient } from "@/lib/supabase/service";
+import {
+  ADMIN_APPOINTMENT_COLUMNS,
+  STATUS_LABELS,
+  type AppointmentStatus,
+  type AppointmentWithDetails,
+} from "@/lib/types";
+import { formatSchedule } from "@/lib/utils";
 
-function formatDate(dateString: string): string {
-  return new Date(dateString + "T00:00:00").toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
+export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
+
+const fail = (error: string): ActionResult => ({ ok: false, error });
+
+/** Service client, but only for a signed-in admin. */
+async function requireAdmin() {
+  const { user, profile } = await getSession();
+  if (!user || profile?.role !== "admin") return { service: null, error: "You need to sign in as an admin." };
+  const service = createServiceClient();
+  if (!service) return { service: null, error: "The database service key isn't set up on the server." };
+  return { service, error: null };
+}
+
+type Service = NonNullable<ReturnType<typeof createServiceClient>>;
+
+const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
+
+// The home page is cached and layouts show counts, so refresh everything.
+const refresh = () => revalidatePath("/", "layout");
+
+// ---- Appointments ------------------------------------------------------
+
+export async function updateAppointment(formData: FormData): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+
+  const id = text(formData, "id");
+  const status = text(formData, "status") as AppointmentStatus;
+  if (!(status in STATUS_LABELS)) return fail("Please choose a status.");
+
+  const { data: before, error: findError } = await service
+    .from("appointments")
+    .select(ADMIN_APPOINTMENT_COLUMNS)
+    .eq("id", id)
+    .maybeSingle<AppointmentWithDetails>();
+  if (findError) return fail(findError.message);
+  if (!before) return fail("This appointment no longer exists.");
+
+  const changes: Partial<AppointmentWithDetails> = {
+    status,
+    admin_notes: text(formData, "admin_notes") || null,
+    argao_reference: text(formData, "argao_reference") || null,
+  };
+  if (status === "confirmed" || status === "rescheduled") {
+    const date = text(formData, "requested_date");
+    const time = text(formData, "requested_time");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}/.test(time)) {
+      return fail("Please set both a date and a time.");
+    }
+    changes.requested_date = date;
+    changes.requested_time = time;
+  }
+
+  const { error } = await service.from("appointments").update(changes).eq("id", id);
+  if (error) return fail(error.message);
+
+  const after = { ...before, ...changes };
+  const scheduleChanged =
+    after.requested_date !== before.requested_date || after.requested_time !== before.requested_time;
+  refresh();
+  // Internal notes alone are not news to the client.
+  if (before.status === status && !scheduleChanged) return { ok: true, message: "Changes saved." };
+
+  const [notified, emailed] = await Promise.all([notifyClient(service, after), emailClient(after)]);
+  if (notified && emailed) return { ok: true, message: "Saved. The client was notified in the app and by email." };
+  if (notified) return { ok: true, message: "Saved. The client was notified in the app, but the email could not be sent." };
+  if (emailed) return { ok: true, message: "Saved. The client was emailed, but the in-app notification failed." };
+  return { ok: true, message: "Saved, but the client could not be notified. Please contact them directly." };
+}
+
+async function notifyClient(service: Service, appointment: AppointmentWithDetails): Promise<boolean> {
+  const schedule =
+    appointment.status === "confirmed" || appointment.status === "rescheduled"
+      ? ` Schedule: ${formatSchedule(appointment.requested_date, appointment.requested_time)}.`
+      : "";
+  const { error } = await service.from("notifications").insert({
+    client_id: appointment.client_id,
+    appointment_id: appointment.id,
+    message: `Your appointment for ${appointment.events?.name ?? "your session"} is now ${STATUS_LABELS[appointment.status].toLowerCase()}.${schedule}`,
   });
+  if (error) console.error("Could not create the notification:", error.message);
+  return !error;
 }
 
-function formatTime(timeString: string): string {
-  const [hours, minutes] = timeString.split(":");
-  const hour = parseInt(hours);
-  const ampm = hour >= 12 ? "PM" : "AM";
-  const displayHour = hour % 12 || 12;
-  return `${displayHour}:${minutes} ${ampm}`;
-}
-
-function buildEmailHtml(input: {
-  clientName: string;
-  categoryName: string;
-  eventName: string;
-  date: string;
-  time: string;
-  status: AppointmentStatus;
-}) {
-  const statusLabel = STATUS_LABELS[input.status];
-  const description = STATUS_DESCRIPTIONS[input.status];
-
-  return `
-  <div style="font-family:Arial,Helvetica,sans-serif;background:#f3f1f8;padding:24px;">
-    <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e1ee;">
-      <div style="background:#2e1065;padding:24px 32px;">
-        <h1 style="margin:0;color:#ffffff;font-size:20px;">Help Is on the Way</h1>
-        <p style="margin:4px 0 0;color:#c4b5fd;font-size:13px;">Mental Healthcare Access</p>
-      </div>
-      <div style="padding:32px;">
-        <p style="margin:0 0 16px;color:#1e1b2e;font-size:16px;">
-          Dear <strong>${input.clientName}</strong>,
-        </p>
-        <p style="margin:0 0 16px;color:#1e1b2e;font-size:15px;line-height:1.6;">
-          There has been an update to your appointment request. Your
-          appointment is now <strong>${statusLabel}</strong>.
-        </p>
-        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
-          <tr>
-            <td style="padding:8px 12px;color:#6b6479;border-bottom:1px solid #f0eef6;">Service</td>
-            <td style="padding:8px 12px;color:#1e1b2e;border-bottom:1px solid #f0eef6;"><strong>${input.eventName}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding:8px 12px;color:#6b6479;border-bottom:1px solid #f0eef6;">Category</td>
-            <td style="padding:8px 12px;color:#1e1b2e;border-bottom:1px solid #f0eef6;">${input.categoryName}</td>
-          </tr>
-          <tr>
-            <td style="padding:8px 12px;color:#6b6479;border-bottom:1px solid #f0eef6;">Date</td>
-            <td style="padding:8px 12px;color:#1e1b2e;border-bottom:1px solid #f0eef6;">${input.date}</td>
-          </tr>
-          <tr>
-            <td style="padding:8px 12px;color:#6b6479;border-bottom:1px solid #f0eef6;">Time</td>
-            <td style="padding:8px 12px;color:#1e1b2e;border-bottom:1px solid #f0eef6;">${input.time}</td>
-          </tr>
-        </table>
-        <p style="margin:0 0 16px;color:#6b6479;font-size:14px;line-height:1.6;">${description}</p>
-        <p style="margin:0 0 16px;color:#1e1b2e;font-size:14px;line-height:1.6;">
-          You can view the latest status of your appointment anytime by signing
-          in to your account.
-        </p>
-        <a href="https://help-is-on-the-way.vercel.app/appointments"
-           style="display:inline-block;background:#5b21b6;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;">
-          View My Appointments
-        </a>
-        <p style="margin:24px 0 0;color:#6b6479;font-size:12px;line-height:1.6;">
-          If you have any questions, reply to this email or contact us. If you
-          are in crisis, please call 911 or go to your nearest emergency room.
-        </p>
-      </div>
-    </div>
-  </div>`;
-}
-
-export async function deleteAppointment(appointmentId: string): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Not authenticated." };
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (profile?.role !== "admin") return { ok: false, error: "Unauthorized." };
-
-  const service = serviceSdk();
-  if (!service) return { ok: false, error: "Service key not configured." };
-
-  const { error } = await service
-    .from("appointments")
-    .delete()
-    .eq("id", appointmentId);
-
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
-}
-
-export async function updateAppointment(
-  appointmentId: string,
-  payload: Record<string, unknown>
-): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Not authenticated." };
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (profile?.role !== "admin") return { ok: false, error: "Unauthorized." };
-
-  const service = serviceSdk();
-  if (!service) return { ok: false, error: "Service key not configured." };
-
-  const { error } = await service
-    .from("appointments")
-    .update(payload)
-    .eq("id", appointmentId);
-
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
-}
-
-export async function notifyAppointmentStatus(input: {
-  appointmentId: string;
-  status: AppointmentStatus;
-  requestedDate?: string;
-  requestedTime?: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { ok: false, error: "Not authenticated." };
-  }
-
-  // Verify the caller is an admin.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (profile?.role !== "admin") {
-    return { ok: false, error: "Unauthorized." };
-  }
-
-  // Fetch the appointment with client, category, and event details.
-  const { data: appointment, error: fetchError } = await supabase
-    .from("appointments")
-    .select(
-      "*, profiles!appointments_client_id_fkey(full_name, email), categories!appointments_category_id_fkey(name), events!appointments_event_id_fkey(name)"
-    )
-    .eq("id", input.appointmentId)
-    .single();
-
-  if (fetchError || !appointment) {
-    return { ok: false, error: "Appointment not found." };
-  }
-
-  const clientEmail = appointment.profiles?.email;
-  if (!clientEmail) {
-    return { ok: false, error: "Client has no email address." };
-  }
-
-  const clientName =
-    appointment.profiles?.full_name?.split(" ")[0] ?? "there";
-
-  const eventDate = input.requestedDate ?? appointment.requested_date;
-  const eventTime = input.requestedTime ?? appointment.requested_time;
-
-  const html = buildEmailHtml({
-    clientName,
-    categoryName: appointment.categories?.name ?? "Mental Health Service",
-    eventName: appointment.events?.name ?? "Appointment",
-    date: eventDate ? formatDate(eventDate) : "To be arranged",
-    time: eventTime ? formatTime(eventTime) : "",
-    status: input.status,
-  });
-
-  const subject = `Your appointment is ${STATUS_LABELS[input.status]}`;
-
+async function emailClient(appointment: AppointmentWithDetails): Promise<boolean> {
+  if (!appointment.profiles?.email) return false;
+  const html = appointmentEmail(appointment);
   const result = await sendMail({
-    to: clientEmail,
-    subject,
+    to: appointment.profiles.email,
+    subject: `Project Kandili: your appointment is ${STATUS_LABELS[appointment.status].toLowerCase()}`,
     html,
     text: textFromHtml(html),
   });
-
-  return result;
+  return result.ok;
 }
 
-// ============================================
-// Image upload / delete for categories & events
-// ============================================
-
-const IMAGE_BUCKET = "images";
-
-function serviceSdk() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createBrowserSdk(url, key, { auth: { persistSession: false } });
+export async function deleteAppointment(id: string): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  const { error } = await service.from("appointments").delete().eq("id", id);
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true, message: "Appointment deleted." };
 }
 
-async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+// ---- Categories and events ---------------------------------------------
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+type Table = "categories" | "events";
+const NOUN: Record<Table, string> = { categories: "category", events: "event" };
 
-  if (profile?.role !== "admin") return null;
-  return user;
-}
+/** Creates or updates a category or event, including its photo. */
+export async function saveItem(table: Table, formData: FormData): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  if (!(table in NOUN)) return fail("Unknown item.");
 
-function publicImageUrl(path: string): string {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  return `${url}/storage/v1/object/public/${IMAGE_BUCKET}/${path}`;
-}
+  const id = text(formData, "id");
+  const name = text(formData, "name");
+  const description = text(formData, "description");
+  const categoryId = text(formData, "category_id");
+  if (!name || !description) return fail("Please fill in the name and description.");
+  if (table === "events" && !categoryId) return fail("Please choose a category.");
 
-// path like "categories/<id>.jpg"
-function pathFromUrl(imageUrl: string | null): string | null {
-  if (!imageUrl) return null;
-  const marker = `/storage/v1/object/public/${IMAGE_BUCKET}/`;
-  const idx = imageUrl.indexOf(marker);
-  if (idx === -1) return null;
-  return imageUrl.slice(idx + marker.length);
-}
+  const duration = text(formData, "duration");
+  if (duration && !/^\d{1,4}$/.test(duration)) return fail("Duration must be a number of minutes.");
 
-async function uploadImage(
-  file: File,
-  folder: "categories" | "events",
-  id: string
-): Promise<{ ok: boolean; url?: string; error?: string }> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, error: "Unauthorized." };
+  const { data, error: listError } = await service.from(table).select("*");
+  if (listError) return fail(listError.message);
+  const rows = data as { id: string; name: string; slug: string; category_id?: string; sort_order?: number; image_url: string | null }[];
 
-  const service = serviceSdk();
-  if (!service) return { ok: false, error: "Storage is not configured." };
+  const isDuplicate = rows.some(
+    (row) =>
+      row.id !== id &&
+      row.name.trim().toLowerCase() === name.toLowerCase() &&
+      (table === "categories" || row.category_id === categoryId)
+  );
+  if (isDuplicate) return fail(`There is already a ${NOUN[table]} named "${name}".`);
 
-  if (!file || !file.size) return { ok: false, error: "No file provided." };
-
-  const ext = (file.name.split(".").pop() || "jpg")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  const allowed = ["jpg", "jpeg", "png", "webp", "gif"];
-  if (!allowed.includes(ext)) {
-    return { ok: false, error: "Only image files (jpg, png, webp, gif) are allowed." };
+  const values: Record<string, unknown> = { name, description };
+  if (table === "events") {
+    values.category_id = categoryId;
+    values.duration = Number(duration) || null;
   }
 
-  const path = `${folder}/${id}.${ext}`;
+  let savedId = id;
+  let currentImage: string | null = null;
+  if (id) {
+    // The slug stays as it was, so existing links keep working.
+    const existing = rows.find((row) => row.id === id);
+    if (!existing) return fail(`This ${NOUN[table]} no longer exists.`);
+    currentImage = existing.image_url;
+    const { error } = await service.from(table).update(values).eq("id", id);
+    if (error) return fail(error.message);
+  } else {
+    values.slug = uniqueSlug(name, new Set(rows.map((row) => row.slug)));
+    if (table === "categories") values.sort_order = Math.max(0, ...rows.map((row) => row.sort_order ?? 0)) + 1;
+    const { data: created, error } = await service.from(table).insert(values).select("id").single();
+    if (error) return fail(error.message);
+    savedId = created.id;
+  }
 
-  const { error: uploadError } = await service.storage
-    .from(IMAGE_BUCKET)
-    .upload(path, file, { upsert: true, contentType: file.type });
+  const photo = formData.get("photo");
+  let photoError: string | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    photoError = await replacePhoto(service, table, savedId, currentImage, photo);
+  } else if (formData.get("remove_photo") === "1" && currentImage) {
+    photoError = await replacePhoto(service, table, savedId, currentImage, null);
+  }
 
-  if (uploadError) return { ok: false, error: uploadError.message };
-
-  return { ok: true, url: publicImageUrl(path) };
+  refresh();
+  const label = NOUN[table][0].toUpperCase() + NOUN[table].slice(1);
+  if (photoError) return { ok: true, message: `${label} saved, but the photo wasn't changed: ${photoError}` };
+  return { ok: true, message: `${label} ${id ? "updated" : "added"}.` };
 }
 
-async function deleteImage(
-  imageUrl: string | null,
-  folder: "categories" | "events",
-  id: string
-): Promise<{ ok: boolean; error?: string }> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, error: "Unauthorized." };
-
-  const service = serviceSdk();
-  if (!service) return { ok: false, error: "Storage is not configured." };
-
-  // Try to remove by the path stored in the URL, falling back to
-  // the conventional folder/id path.
-  const paths: string[] = [];
-  const fromUrl = pathFromUrl(imageUrl);
-  if (fromUrl) paths.push(fromUrl);
-  paths.push(`${folder}/${id}.jpg`);
-  paths.push(`${folder}/${id}.png`);
-
-  const { error } = await service.storage
-    .from(IMAGE_BUCKET)
-    .remove([...new Set(paths)]);
-
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
+function uniqueSlug(name: string, taken: Set<string>): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
 }
 
-export async function uploadCategoryImage(
-  categoryId: string,
-  file: File
-): Promise<{ ok: boolean; url?: string; error?: string }> {
-  const result = await uploadImage(file, "categories", categoryId);
-  if (!result.ok) return result;
-
-  const supabase = await createClient();
-  const { error: dbError } = await supabase
-    .from("categories")
-    .update({ image_url: result.url })
-    .eq("id", categoryId);
-
-  if (dbError) return { ok: false, error: dbError.message };
-  return { ok: true, url: result.url };
+export async function setItemActive(table: Table, id: string, active: boolean): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  if (!(table in NOUN)) return fail("Unknown item.");
+  const { error } = await service.from(table).update({ is_active: Boolean(active) }).eq("id", id);
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true, message: active ? "Now visible to clients." : "Hidden from clients." };
 }
 
-export async function deleteCategoryImage(
-  categoryId: string,
-  currentImageUrl: string | null
-): Promise<{ ok: boolean; error?: string }> {
-  const result = await deleteImage(currentImageUrl, "categories", categoryId);
-  if (!result.ok) return result;
+export async function deleteItem(table: Table, id: string): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  if (!(table in NOUN)) return fail("Unknown item.");
 
-  const supabase = await createClient();
-  const { error: dbError } = await supabase
-    .from("categories")
-    .update({ image_url: null })
-    .eq("id", categoryId);
-
-  if (dbError) return { ok: false, error: dbError.message };
-  return { ok: true };
+  const { data, error } = await service.from(table).delete().eq("id", id).select("image_url");
+  if (error) {
+    return fail(
+      error.code === "23503"
+        ? `This ${NOUN[table]} has appointments linked to it, so it can't be deleted. You can hide it from clients instead.`
+        : error.message
+    );
+  }
+  const path = storagePath(data?.[0]?.image_url ?? null);
+  if (path) await service.storage.from(IMAGE_BUCKET).remove([path]);
+  refresh();
+  return { ok: true, message: `The ${NOUN[table]} was deleted.` };
 }
 
-export async function uploadEventImage(
-  eventId: string,
-  file: File
-): Promise<{ ok: boolean; url?: string; error?: string }> {
-  const result = await uploadImage(file, "events", eventId);
-  if (!result.ok) return result;
+export async function moveCategory(id: string, direction: -1 | 1): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
 
-  const supabase = await createClient();
-  const { error: dbError } = await supabase
-    .from("events")
-    .update({ image_url: result.url })
-    .eq("id", eventId);
+  const { data, error } = await service.from("categories").select("id, sort_order").order("sort_order").order("name");
+  if (error) return fail(error.message);
+  const from = data.findIndex((row) => row.id === id);
+  const to = from + (direction === 1 ? 1 : -1);
+  if (from < 0 || to < 0 || to >= data.length) return fail("This category can't move further.");
+  [data[from], data[to]] = [data[to], data[from]];
 
-  if (dbError) return { ok: false, error: dbError.message };
-  return { ok: true, url: result.url };
+  // Renumber anything out of place, which also repairs repeated numbers.
+  const results = await Promise.all(
+    data
+      .map((row, i) => ({ row, position: i + 1 }))
+      .filter(({ row, position }) => row.sort_order !== position)
+      .map(({ row, position }) => service.from("categories").update({ sort_order: position }).eq("id", row.id))
+  );
+  const failed = results.find((result) => result.error);
+  refresh();
+  return failed?.error ? fail(failed.error.message) : { ok: true, message: "Order updated." };
 }
 
-export async function deleteEventImage(
-  eventId: string,
-  currentImageUrl: string | null
-): Promise<{ ok: boolean; error?: string }> {
-  const result = await deleteImage(currentImageUrl, "events", eventId);
-  if (!result.ok) return result;
+// ---- Photos --------------------------------------------------------------
 
-  const supabase = await createClient();
-  const { error: dbError } = await supabase
-    .from("events")
-    .update({ image_url: null })
-    .eq("id", eventId);
+const IMAGE_BUCKET = "images";
+const IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
 
-  if (dbError) return { ok: false, error: dbError.message };
-  return { ok: true };
+/** Path inside our bucket, or null for bundled or external images. */
+function storagePath(url: string | null): string | null {
+  const marker = `/storage/v1/object/public/${IMAGE_BUCKET}/`;
+  const at = url?.indexOf(marker) ?? -1;
+  return url && at >= 0 ? decodeURIComponent(url.slice(at + marker.length).split("?")[0]) : null;
+}
+
+async function replacePhoto(
+  service: Service,
+  table: Table,
+  id: string,
+  current: string | null,
+  photo: File | null
+): Promise<string | null> {
+  const bucket = service.storage.from(IMAGE_BUCKET);
+  let url: string | null = null;
+
+  if (photo) {
+    const extension = IMAGE_TYPES[photo.type];
+    if (!extension) return "only JPG, PNG, WebP and GIF photos are allowed.";
+    // A new name per upload, so no browser or cache shows the old photo.
+    const path = `${table}/${id}-${Date.now()}.${extension}`;
+    const { error } = await bucket.upload(path, photo, { contentType: photo.type, cacheControl: "31536000" });
+    if (error) return error.message;
+    url = bucket.getPublicUrl(path).data.publicUrl;
+  }
+
+  const { error } = await service.from(table).update({ image_url: url }).eq("id", id);
+  if (error) return error.message;
+
+  const old = storagePath(current);
+  if (old) await bucket.remove([old]);
+  return null;
+}
+
+// ---- Availability ----------------------------------------------------------
+
+export async function addSlot(formData: FormData): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  const date = text(formData, "date");
+  const time = text(formData, "time_slot");
+  const max = Number(text(formData, "max_bookings"));
+  if (!date || !time || !Number.isInteger(max) || max < 1 || max > 50) return fail("Please fill in every field.");
+  const { error } = await service.from("availability").insert({ date, time_slot: time, max_bookings: max });
+  if (error) return fail(error.code === "23505" ? "That time slot already exists." : error.message);
+  refresh();
+  return { ok: true, message: "Time slot added." };
+}
+
+export async function setSlotAvailable(id: string, available: boolean): Promise<ActionResult> {
+  const { service, error: denied } = await requireAdmin();
+  if (!service) return fail(denied);
+  const { error } = await service.from("availability").update({ is_available: Boolean(available) }).eq("id", id);
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true, message: "Time slot updated." };
 }

@@ -58,9 +58,9 @@ export interface Appointment {
 }
 
 export interface AppointmentWithDetails extends Appointment {
-  profiles: Profile | null;
-  categories: Category | null;
-  events: Event | null;
+  profiles: Pick<Profile, "full_name" | "email" | "contact_number"> | null;
+  categories: Pick<Category, "name"> | null;
+  events: Pick<Event, "name"> | null;
 }
 
 export interface Availability {
@@ -91,12 +91,6 @@ export interface Notification {
   created_at: string;
 }
 
-export interface BookingData {
-  category_id: string;
-  event_id: string;
-  client_notes?: string;
-}
-
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   pending: "Pending",
   submitted: "Submitted",
@@ -111,7 +105,7 @@ export const STATUS_DESCRIPTIONS: Record<AppointmentStatus, string> = {
   pending:
     "Your appointment request is being prepared. Please complete the booking process.",
   submitted:
-    "Your appointment request has been received. Our team is arranging your appointment with our partner mental healthcare provider.",
+    "Your appointment request has been received. Our team is arranging your schedule with our partner mental healthcare provider.",
   under_review:
     "Our team is reviewing your appointment request and coordinating with our partner provider.",
   confirmed:
@@ -122,12 +116,31 @@ export const STATUS_DESCRIPTIONS: Record<AppointmentStatus, string> = {
   completed: "This appointment has been completed.",
 };
 
-export const STATUS_COLORS: Record<AppointmentStatus, string> = {
-  pending: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  submitted: "bg-violet-100 text-violet-800 border-violet-200",
-  under_review: "bg-purple-100 text-purple-800 border-purple-200",
-  confirmed: "bg-green-100 text-green-800 border-green-200",
-  rescheduled: "bg-orange-100 text-orange-800 border-orange-200",
-  cancelled: "bg-red-100 text-red-800 border-red-200",
-  completed: "bg-gray-100 text-gray-800 border-gray-200",
+export const STATUS_VARIANTS: Record<
+  AppointmentStatus,
+  "default" | "success" | "warning" | "error" | "info"
+> = {
+  pending: "warning",
+  submitted: "info",
+  under_review: "info",
+  confirmed: "success",
+  rescheduled: "warning",
+  cancelled: "error",
+  completed: "default",
 };
+
+/** Requests staff still need to act on. */
+export const OPEN_STATUSES: AppointmentStatus[] = ["pending", "submitted", "under_review"];
+
+/** What clients may see of an appointment. Staff-only fields are left out. */
+export const CLIENT_APPOINTMENT_COLUMNS =
+  "id, status, requested_date, requested_time, created_at, categories(name), events(name)";
+
+export type ClientAppointment = Pick<
+  Appointment,
+  "id" | "status" | "requested_date" | "requested_time" | "created_at"
+> & { categories: Pick<Category, "name"> | null; events: Pick<Event, "name"> | null };
+
+/** Everything staff see, including who asked. */
+export const ADMIN_APPOINTMENT_COLUMNS =
+  "*, profiles!appointments_client_id_fkey(full_name, email, contact_number), categories!appointments_category_id_fkey(name), events!appointments_event_id_fkey(name)";

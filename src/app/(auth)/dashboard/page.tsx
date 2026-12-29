@@ -1,190 +1,100 @@
-import { createClient } from "@/lib/supabase/server";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Skeleton } from "@/components/ui/Loading";
-import { Button } from "@/components/ui/Button";
-import { formatDate, formatTime } from "@/lib/utils";
-import { STATUS_LABELS, STATUS_DESCRIPTIONS } from "@/lib/types";
-import type { AppointmentWithDetails } from "@/lib/types";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Mark } from "@/components/layout/Logo";
+import { Badge } from "@/components/ui/Badge";
+import { buttonStyles } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/Feedback";
+import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon";
+import { getSession } from "@/lib/session";
+import {
+  CLIENT_APPOINTMENT_COLUMNS,
+  STATUS_DESCRIPTIONS,
+  STATUS_LABELS,
+  STATUS_VARIANTS,
+  type AppointmentStatus,
+  type ClientAppointment,
+} from "@/lib/types";
+import { formatSchedule } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Dashboard" };
+
+const ACTIVE: AppointmentStatus[] = ["pending", "submitted", "under_review", "confirmed", "rescheduled"];
+
+const SHORTCUTS: { href: string; title: string; text: string; icon: IconName; tone: Tone }[] = [
+  { href: "/appointments", title: "My appointments", text: "Every request and its status", icon: "calendar", tone: "blue" },
+  { href: "/instructions", title: "Before your session", text: "How booking works and how to prepare", icon: "info", tone: "green" },
+  { href: "/resources", title: "Need help right now?", text: "Crisis support and trusted organizations", icon: "phone", tone: "red" },
+];
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { supabase, user, profile } = await getSession();
   if (!user) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
-
-  const { data: appointments } = await supabase
+  const { data, error } = await supabase
     .from("appointments")
-    .select("*, categories(*), events(*)")
+    .select(CLIENT_APPOINTMENT_COLUMNS)
     .eq("client_id", user.id)
+    .in("status", ACTIVE)
     .order("created_at", { ascending: false })
-    .limit(5);
-
-  const { count: unreadCount } = await supabase
-    .from("notifications")
-    .select("*", { count: "exact", head: true })
-    .eq("client_id", user.id)
-    .eq("is_read", false);
-
-  const latestAppointment = appointments?.[0] as
-    | AppointmentWithDetails
-    | undefined;
+    .limit(1)
+    .returns<ClientAppointment[]>();
+  if (error) throw new Error(error.message);
+  const latest = data?.[0];
 
   return (
-    <div className="space-y-6 fade-in">
-      <section>
-        <Card className="bg-gradient-to-br from-primary-50/70 to-white border-primary-100/50">
-          <h1 className="text-2xl font-bold text-foreground">
-            Welcome, {profile?.full_name ?? "there"}.
-          </h1>
-          <p className="mt-2 text-muted leading-relaxed">
-            We&apos;re glad you&apos;re here. Your mental health journey
-            matters, and we&apos;re honored to support you every step of the
-            way. Take your time, explore your options, and reach out whenever
-            you need us.
-          </p>
-        </Card>
+    <div className="stagger space-y-6">
+      <section className="panel-brand relative overflow-hidden px-6 py-8 sm:px-9 sm:py-10">
+        <Mark className="absolute -right-10 -top-8 size-48 opacity-[0.14] brightness-0 invert sm:size-60" />
+        <h1 className="relative max-w-md text-[30px] font-bold leading-tight tracking-tight">
+          Hi, {profile?.full_name?.split(" ")[0] ?? "there"}
+        </h1>
+        <p className="relative mt-2 max-w-md text-[17px] leading-relaxed text-white/85 text-pretty">
+          We&apos;re glad you&apos;re here. Take your time, and reach out whenever you need us.
+        </p>
+        <Link href="/book" className={buttonStyles({ variant: "white", size: "lg", className: "relative mt-6" })}>
+          <Icon name="plus" className="size-5" strokeWidth={2.4} />
+          Book a Session
+        </Link>
       </section>
 
       <section>
-        <Card>
-          <p className="text-sm leading-relaxed text-muted">
-            HELP IS ON THE WAY creates a community-based mental health first
-            response network, leveraging youth leaders, student councils, SK
-            officials, and volunteers to provide direct mental health support,
-            peer support, practical PFA, and linkages to crisis hotlines or
-            community support when necessary. We want to champion the power of
-            peer support and community care to ensure that no one feels alone
-            in their mental health struggles. Through conversation, connection,
-            and compassion, we bring bayanihan into mental wellness.
-          </p>
-        </Card>
-      </section>
-
-      <section>
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            Quick Actions
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/book">
-              <Button>Book a Session</Button>
-            </Link>
-            <Link href="/notifications">
-              <Button variant="outline">
-                Notifications
-                {unreadCount != null && unreadCount > 0 && (
-                  <span className="ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      </section>
-
-      <section>
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            Upcoming Appointment
-          </h2>
-          {latestAppointment ? (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 flex-wrap">
-                <Badge
-                  variant={
-                    latestAppointment.status === "confirmed"
-                      ? "success"
-                      : latestAppointment.status === "cancelled"
-                        ? "error"
-                        : latestAppointment.status === "rescheduled"
-                          ? "warning"
-                          : latestAppointment.status === "under_review" ||
-                              latestAppointment.status === "submitted"
-                            ? "info"
-                            : "default"
-                  }
-                  dot
-                >
-                  {STATUS_LABELS[latestAppointment.status]}
+        <h2 className="mb-3 px-1 text-xl font-bold tracking-tight">Your current request</h2>
+        {latest ? (
+          <Link href="/appointments" className="glass press-card block p-5 sm:p-6">
+            <div className="flex items-start gap-4">
+              <GlassIcon name="calendar" className="!size-12" />
+              <div className="min-w-0 flex-1">
+                <Badge variant={STATUS_VARIANTS[latest.status]} dot>
+                  {STATUS_LABELS[latest.status]}
                 </Badge>
-                <span className="text-xs text-muted">
-                  {STATUS_DESCRIPTIONS[latestAppointment.status]}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div>
-                  <span className="text-muted">Category: </span>
-                  <span className="font-medium text-foreground">
-                    {latestAppointment.categories?.name ?? "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted">Event: </span>
-                  <span className="font-medium text-foreground">
-                    {latestAppointment.events?.name ?? "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted">Schedule: </span>
-                  <span className="font-medium text-foreground">
-                    {latestAppointment.requested_date &&
-                    latestAppointment.requested_time
-                      ? `${formatDate(latestAppointment.requested_date)} at ${formatTime(latestAppointment.requested_time)}`
-                      : "To be arranged"}
-                  </span>
-                </div>
+                <h3 className="mt-2 text-lg font-bold leading-snug">{latest.events?.name ?? "Session"}</h3>
+                <p className="text-[15px] text-muted">{latest.categories?.name}</p>
+                <p className="mt-2 text-[15px] font-semibold text-primary">
+                  {formatSchedule(latest.requested_date, latest.requested_time)}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{STATUS_DESCRIPTIONS[latest.status]}</p>
               </div>
             </div>
-          ) : (
-            <div className="text-center py-6">
-              <p className="text-muted mb-4">
-                You don&apos;t have any upcoming appointments yet.
-              </p>
-              <Link href="/book">
-                <Button>Book a Session</Button>
-              </Link>
-            </div>
-          )}
-        </Card>
-      </section>
-
-      <section>
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground mb-2">
-            Important Information
-          </h2>
-          <p className="text-sm text-muted mb-4">
-            Please review our instructions to understand how the booking
-            process works and how to prepare for your appointment.
-          </p>
-          <Link href="/instructions">
-            <Button variant="outline">View Instructions</Button>
           </Link>
-        </Card>
+        ) : (
+          <EmptyState icon="calendar" title="Nothing booked yet">
+            When you request a session, you can follow its progress here.
+          </EmptyState>
+        )}
       </section>
-    </div>
-  );
-}
 
-export function DashboardSkeleton() {
-  return (
-    <div className="space-y-6">
-      <Skeleton className="h-32 w-full" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-48 w-full" />
-      <Skeleton className="h-28 w-full" />
+      <section className="glass rows overflow-hidden">
+        {SHORTCUTS.map((item) => (
+          <Link key={item.href} href={item.href} className="press-row flex items-center gap-4 px-5 py-4">
+            <GlassIcon name={item.icon} tone={item.tone} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{item.title}</span>
+              <span className="block text-[15px] text-muted">{item.text}</span>
+            </span>
+            <Icon name="right" className="size-4 text-muted-light" strokeWidth={2.4} />
+          </Link>
+        ))}
+      </section>
     </div>
   );
 }

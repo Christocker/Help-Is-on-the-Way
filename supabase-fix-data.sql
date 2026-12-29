@@ -1,5 +1,5 @@
 -- ============================================
--- Help Is on the Way - DATABASE FIXES
+-- Project Kandili - DATABASE FIXES
 -- Run this ENTIRE file in the Supabase SQL Editor.
 -- Safe to re-run.
 -- ============================================
@@ -15,23 +15,18 @@
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER AS $$
 DECLARE
+  meta JSONB := COALESCE(NEW.raw_user_meta_data, '{}'::jsonb);
   full_name_value TEXT;
 BEGIN
-  full_name_value := COALESCE(
-    NULLIF(NEW.raw_user_meta_data->>'first_name', ''),
-    ''
-  ) || CASE
-    WHEN COALESCE(NEW.raw_user_meta_data->>'middle_name', '') <> '' THEN
-      ' ' || NEW.raw_user_meta_data->>'middle_name'
-    ELSE ''
-  END || CASE
-    WHEN COALESCE(NEW.raw_user_meta_data->>'last_name', '') <> '' THEN
-      ' ' || NEW.raw_user_meta_data->>'last_name'
-    ELSE ''
-  END;
-
-  IF NULLIF(full_name_value, '') IS NULL THEN
-    full_name_value := COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email);
+  -- concat_ws skips the parts that are missing.
+  full_name_value := concat_ws(
+    ' ',
+    NULLIF(meta->>'first_name', ''),
+    NULLIF(meta->>'middle_name', ''),
+    NULLIF(meta->>'last_name', '')
+  );
+  IF full_name_value = '' THEN
+    full_name_value := COALESCE(NULLIF(meta->>'full_name', ''), NEW.email);
   END IF;
 
   INSERT INTO public.profiles (id, full_name, email, contact_number, role)
@@ -39,12 +34,12 @@ BEGIN
     NEW.id,
     full_name_value,
     NEW.email,
-    NULLIF(NEW.raw_user_meta_data->>'contact_number', ''),
+    NULLIF(meta->>'contact_number', ''),
     'client'
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 CREATE OR REPLACE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
