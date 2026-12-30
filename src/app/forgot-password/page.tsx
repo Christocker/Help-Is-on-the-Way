@@ -21,11 +21,11 @@ export default async function ForgotPasswordPage({
       title={success ? "Check your email" : "Forgot your password?"}
       subtitle={
         success
-          ? "If that address has an account, a reset link is on its way. Open it in this same browser."
+          ? "If that address has an account, a reset link is on its way."
           : "Enter your email and we'll send you a reset link."
       }
       footer={
-        <Link href="/login" className="font-semibold text-primary">
+        <Link href="/login" className="tap px-4 font-semibold text-primary">
           Back to Sign In
         </Link>
       }

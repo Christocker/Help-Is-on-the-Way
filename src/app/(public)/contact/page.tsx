@@ -78,11 +78,11 @@ export default function Contact() {
                 <div className="min-w-0">
                   <h3 className="font-bold">{detail.title}</h3>
                   <p className="mt-0.5 text-[15px] leading-relaxed text-muted">{detail.description}</p>
-                  <div className="mt-1.5 text-[15px] font-semibold text-primary">
-                    {"href" in detail && detail.href && <a href={detail.href}>{detail.linkText}</a>}
-                    {"phone1" in detail && detail.phone1 && <a href={detail.phone1Href}>{detail.phone1}</a>}
+                  <div className="text-[15px] font-semibold text-primary">
+                    {"href" in detail && detail.href && <a href={detail.href} className="tap">{detail.linkText}</a>}
+                    {"phone1" in detail && detail.phone1 && <a href={detail.phone1Href} className="tap min-w-11">{detail.phone1}</a>}
                     {"phone2" in detail && detail.phone2 && (
-                      <a href={detail.phone2Href} className="mt-1 block break-all">
+                      <a href={detail.phone2Href} className="tap !flex break-all">
                         {detail.phone2}
                       </a>
                     )}

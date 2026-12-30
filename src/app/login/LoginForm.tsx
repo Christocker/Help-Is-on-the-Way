@@ -36,7 +36,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string | null }) {
         autoComplete="current-password"
       />
       <div className="flex justify-end">
-        <Link href="/forgot-password" className="py-1 text-[15px] font-semibold text-primary">
+        <Link href="/forgot-password" className="tap -my-2 text-[15px] font-semibold text-primary">
           Forgot Password?
         </Link>
       </div>

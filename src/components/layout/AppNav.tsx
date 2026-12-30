@@ -155,7 +155,7 @@ export function AppNav({
 
       {/* Phone and tablet: header */}
       <header className="flex items-center justify-between px-[1.125rem] pt-[max(12px,env(safe-area-inset-top))] sm:px-7 lg:hidden">
-        <Link href={items[0].href} onClick={go(items[0].href)} className="press flex items-center gap-2.5">
+        <Link href={items[0].href} onClick={go(items[0].href)} className="press flex min-h-11 items-center gap-2.5">
           <Mark className="size-9" />
           <span className="text-[17px] font-bold tracking-tight">
             Kandili{area === "admin" && <span className="font-medium text-muted"> Admin</span>}

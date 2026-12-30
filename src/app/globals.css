@@ -143,10 +143,18 @@
   width: 100%;
   max-width: 1160px;
   margin-inline: auto;
-  padding-inline: 1.125rem;
+  /* The insets keep content clear of the notch when a phone is sideways. */
+  padding-inline: max(1.125rem, env(safe-area-inset-left)) max(1.125rem, env(safe-area-inset-right));
   @media (min-width: 640px) {
-    padding-inline: 1.75rem;
+    padding-inline: max(1.75rem, env(safe-area-inset-left)) max(1.75rem, env(safe-area-inset-right));
   }
+}
+
+/* Gives a text link a thumb-sized touch area. */
+@utility tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 @layer components {
@@ -161,6 +169,36 @@
     box-shadow: var(--glass-shadow);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  /* Blur costs more the wider it is, so phones and tablets use less of it. */
+  @media (max-width: 1023px) {
+    .chrome {
+      -webkit-backdrop-filter: blur(14px) saturate(170%);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+  }
+
+  /* A row of cards to swipe through on phones. The next card peeks in. */
+  @media (max-width: 639px) {
+    .swipe {
+      display: flex;
+      gap: 12px;
+      margin-inline: -1.125rem;
+      padding: 4px 1.125rem 28px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.125rem;
+      scrollbar-width: none;
+    }
+    .swipe::-webkit-scrollbar {
+      display: none;
+    }
+    .swipe > * {
+      flex: 0 0 82%;
+      scroll-snap-align: start;
+    }
   }
 
   /* Deep purple panel, used once per page for the closing call to action. */

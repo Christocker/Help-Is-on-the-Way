@@ -65,9 +65,9 @@ export default async function AdminDashboardPage() {
       </dl>
 
       <section>
-        <div className="mb-3 flex items-baseline justify-between px-1">
+        <div className="mb-1 flex items-center justify-between px-1">
           <h2 className="text-xl font-bold tracking-tight">Latest requests</h2>
-          <Link href="/admin/appointments" className="font-semibold text-primary">
+          <Link href="/admin/appointments" className="tap px-1 font-semibold text-primary">
             View all
           </Link>
         </div>

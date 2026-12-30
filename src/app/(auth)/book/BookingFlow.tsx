@@ -78,7 +78,7 @@ export function BookingFlow({ categories, events }: { categories: Category[]; ev
           We&apos;ll coordinate with our partner provider and email you a proposed schedule within 24-48
           hours for you to confirm.
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
+        <div className="mt-7 mx-auto grid max-w-[300px] gap-3 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
           <Link href="/appointments" className={buttonStyles({ size: "lg" })}>
             View My Appointments
           </Link>
@@ -245,7 +245,7 @@ function Choice({
       onClick={onClick}
       className="glass press-card flex w-full gap-4 overflow-hidden p-3 text-left sm:flex-col sm:gap-0 sm:p-0"
     >
-      <span className="relative size-[84px] shrink-0 overflow-hidden rounded-2xl sm:aspect-[16/10] sm:size-auto sm:w-full sm:rounded-none">
+      <span className="relative size-[84px] shrink-0 overflow-hidden rounded-2xl max-sm:[&_img]:object-right sm:aspect-[16/10] sm:size-auto sm:w-full sm:rounded-none">
         <CoverImage src={image} sizes="(min-width: 1024px) 330px, (min-width: 640px) 45vw, 84px" />
       </span>
       <span className="min-w-0 flex-1 self-center sm:self-auto sm:p-5">

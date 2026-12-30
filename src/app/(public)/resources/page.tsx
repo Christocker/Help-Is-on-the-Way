@@ -105,13 +105,13 @@ export default function Resources() {
               <GlassIcon name={icon} tone="red" className="!size-12" />
               <h2 className="mt-4 text-xl font-bold tracking-tight">{name}</h2>
               <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{description}</p>
-              <div className="mt-4 space-y-1.5 text-[17px] font-semibold text-primary">
+              <div className="mt-2 text-[17px] font-semibold text-primary">
                 <p>
-                  <a href={phone1Href}>{phone1}</a>
+                  <a href={phone1Href} className="tap min-w-11">{phone1}</a>
                 </p>
                 {phone2 && (
                   <p>
-                    <a href={phone2Href} className="break-all">
+                    <a href={phone2Href} className="tap break-all">
                       {phone2}
                     </a>
                   </p>

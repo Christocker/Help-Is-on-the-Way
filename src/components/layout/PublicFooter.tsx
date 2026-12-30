@@ -26,9 +26,9 @@ const FOOTER_LINKS = [
 export function PublicFooter() {
   return (
     <footer className="container-page pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="glass !rounded-[34px] px-6 py-10 sm:px-10">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
-          <div>
+      <div className="glass !rounded-[34px] px-6 py-8 sm:px-10 sm:py-10">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-10 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
+          <div className="col-span-2 sm:col-span-1">
             <Logo />
             <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted">
               A youth-led mental health first response network by the Sangguniang Kabataan of Barangay
@@ -39,10 +39,10 @@ export function PublicFooter() {
           {FOOTER_LINKS.map((group) => (
             <div key={group.heading}>
               <h2 className="text-sm font-semibold">{group.heading}</h2>
-              <ul className="mt-2">
+              <ul className="mt-1">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="inline-block py-1.5 text-[15px] text-muted hover:text-primary">
+                    <Link href={link.href} className="tap pr-4 text-[15px] text-muted hover:text-primary">
                       {link.label}
                     </Link>
                   </li>
@@ -51,13 +51,13 @@ export function PublicFooter() {
             </div>
           ))}
 
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <h2 className="text-sm font-semibold">Get in touch</h2>
             <div className="mt-2 text-[15px]">
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="block py-1.5 text-primary">
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="tap !flex w-fit text-primary">
                 {SUPPORT_EMAIL}
               </a>
-              <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="block py-1.5 text-primary">
+              <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="tap !flex w-fit text-primary">
                 facebook.com/SKCouncil176C
               </a>
             </div>
@@ -67,7 +67,7 @@ export function PublicFooter() {
             </p>
           </div>
         </div>
-        <p className="mt-10 border-t border-border pt-6 text-[13px] text-muted">
+        <p className="mt-7 border-t border-border pt-5 sm:mt-10 sm:pt-6 text-[13px] text-muted">
           &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
         </p>
       </div>

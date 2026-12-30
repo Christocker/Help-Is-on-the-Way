@@ -15,7 +15,7 @@ export function PublicHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="container-page pb-10 pt-32 sm:pb-14 sm:pt-40">
+    <section className="container-page pb-10 pt-28 sm:pb-14 sm:pt-40">
       <div className="stagger mx-auto max-w-3xl text-center">
         {eyebrow && (
           <p className="mx-auto w-fit rounded-full bg-primary/[0.09] px-4 py-1.5 text-sm font-semibold text-primary">
@@ -47,7 +47,7 @@ export function CallToAction({
       <div className="panel-brand reveal px-6 py-14 text-center sm:px-12 sm:py-16">
         <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-tight">{title}</h2>
         <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/85 text-pretty">{children}</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 mx-auto grid max-w-[300px] gap-3 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
           <Link href="/book" className={buttonStyles({ variant: "white", size: "lg" })}>
             Book a Session
             <Icon name="arrow" className="size-[18px]" strokeWidth={2.2} />

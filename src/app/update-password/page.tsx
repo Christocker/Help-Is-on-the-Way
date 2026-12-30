@@ -22,7 +22,7 @@ export default async function UpdatePasswordPage({
   if (!user) {
     redirect(
       "/forgot-password?error=" +
-        encodeURIComponent("Please request a new password reset link and open it in the same browser.")
+        encodeURIComponent("That link has expired or was already used. Please request a new password reset link.")
     );
   }
 

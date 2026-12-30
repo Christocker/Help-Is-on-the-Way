@@ -64,13 +64,13 @@ export default async function AdminClientsPage({
             <li key={client.id} className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
               <Avatar name={client.full_name} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{client.full_name}</p>
-                <a href={`mailto:${client.email}`} className="block truncate text-sm text-primary">
+                <p className="line-clamp-2 font-semibold leading-snug">{client.full_name}</p>
+                <a href={`mailto:${client.email}`} className="block py-2 text-sm text-primary [overflow-wrap:anywhere]">
                   {client.email}
                 </a>
                 <p className="text-[13px] text-muted">
                   {client.contact_number ? (
-                    <a href={`tel:${client.contact_number}`}>{client.contact_number}</a>
+                    <a href={`tel:${client.contact_number}`} className="block py-2 text-primary">{client.contact_number}</a>
                   ) : (
                     "No contact number"
                   )}

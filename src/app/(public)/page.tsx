@@ -49,7 +49,7 @@ export default async function Home() {
 
   return (
     <>
-      <section className="container-page grid items-center gap-12 pb-14 pt-32 sm:pt-40 lg:grid-cols-[1.25fr_1fr] lg:pb-20">
+      <section className="container-page grid items-center gap-12 pb-10 pt-28 sm:pb-14 sm:pt-40 lg:grid-cols-[1.25fr_1fr] lg:pb-20">
         <div className="stagger text-center lg:text-left">
           <p className="mx-auto w-fit rounded-full bg-primary/[0.09] px-4 py-1.5 text-sm font-semibold text-primary lg:mx-0">
             For the youth of Bagong Silang
@@ -61,7 +61,7 @@ export default async function Home() {
             Project Kandili is a youth-led mental health first response network. Reach out
             confidentially, and we&apos;ll make sure care finds its way to you.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+          <div className="mt-8 mx-auto grid max-w-[300px] gap-3 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center lg:justify-start">
             <Link href="/book" className={buttonStyles({ size: "lg" })}>
               Book a Session
               <Icon name="arrow" className="size-[18px]" strokeWidth={2.2} />
@@ -106,7 +106,7 @@ export default async function Home() {
           <SectionHeading title="Find the right kind of care">
             Every category is coordinated with licensed professionals on your behalf.
           </SectionHeading>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="swipe mt-7 gap-4 sm:mt-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (
               <Link key={category.id} href={`/book?category=${category.slug}`} className="glass press-card block overflow-hidden">
                 <div className="relative aspect-[16/10]">
@@ -114,7 +114,7 @@ export default async function Home() {
                     src={category.image_url || "/images/categories/category-6.jpg"}
                     alt=""
                     fill
-                    sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+                    sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 78vw"
                     className="object-cover"
                   />
                 </div>
@@ -179,8 +179,8 @@ export default async function Home() {
         <SectionHeading title="Questions you might have" />
         <div className="mx-auto mt-10 max-w-2xl">
           <Accordion items={FAQS} />
-          <p className="mt-6 text-center">
-            <Link href="/faq" className="font-semibold text-primary">
+          <p className="mt-4 text-center">
+            <Link href="/faq" className="tap px-4 font-semibold text-primary">
               View all FAQs
             </Link>
           </p>

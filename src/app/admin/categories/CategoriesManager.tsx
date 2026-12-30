@@ -52,17 +52,17 @@ export function CategoriesManager({ categories }: { categories: Category[] }) {
       ) : (
         <ul className="rise glass rows overflow-hidden">
           {list.map((category, i) => (
-            <li key={category.id} className="flex items-center gap-2 pr-4 sm:pr-5">
+            <li key={category.id} className="flex items-center gap-1 pr-4 sm:gap-2 sm:pr-5">
               <button
                 type="button"
                 onClick={() => setEditing(category)}
                 className="press-row flex min-w-0 flex-1 items-center gap-4 py-3.5 pl-4 text-left sm:pl-5"
               >
-                <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl">
+                <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl [&_img]:object-right">
                   <CoverImage src={category.image_url} sizes="56px" icon="tag" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 font-semibold leading-snug">{category.name}</span>
+                  <span className="line-clamp-3 font-semibold leading-snug">{category.name}</span>
                   <span className="hidden text-sm text-muted sm:line-clamp-1">{category.description}</span>
                 </span>
               </button>
@@ -74,7 +74,7 @@ export function CategoriesManager({ categories }: { categories: Category[] }) {
                     onClick={() => move(i, by)}
                     disabled={isMoving || (by < 0 ? i === 0 : i === list.length - 1)}
                     aria-label={`Move ${category.name} ${by < 0 ? "up" : "down"}`}
-                    className="press flex h-8 w-10 items-center justify-center text-muted disabled:opacity-25"
+                    className="press flex h-10 w-11 items-center justify-center text-muted disabled:opacity-25"
                   >
                     <Icon name={by < 0 ? "up" : "down"} className="size-4" strokeWidth={2.4} />
                   </button>

@@ -71,11 +71,11 @@ export function EventsManager({ categories, events }: { categories: Category[]; 
                     onClick={() => setEditing({ item: event })}
                     className="press-row flex min-w-0 flex-1 items-center gap-4 py-3.5 pl-4 text-left sm:pl-5"
                   >
-                    <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl">
+                    <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl [&_img]:object-right">
                       <CoverImage src={event.image_url} sizes="56px" icon="ticket" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 font-semibold leading-snug">{event.name}</span>
+                      <span className="line-clamp-3 font-semibold leading-snug">{event.name}</span>
                       <span className="text-sm text-muted">
                         {event.duration ? formatDuration(event.duration) : "No set duration"}
                       </span>
