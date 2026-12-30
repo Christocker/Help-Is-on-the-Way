@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safePath } from "@/lib/site";
-import { database, isDatabaseConfigured } from "./config";
+import { cookieOptions, database, isDatabaseConfigured } from "./config";
 
 const PROTECTED = ["/dashboard", "/appointments", "/book", "/profile", "/instructions", "/notifications", "/admin"];
 // /auth/callback and /update-password are deliberately not here: people who
@@ -27,6 +27,7 @@ export async function updateSession(request: NextRequest) {
 
   const supabase = createServerClient(database.url, database.anonKey, {
     ...database.options,
+    cookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();

@@ -23,7 +23,7 @@ export function PhoneInput({
   // carry a leading 63 or 0.
   const local = (raw: string) => {
     const digits = raw.replace(/\D/g, "");
-    return (digits.length > 10 ? digits.replace(/^(63|0)/, "") : digits).slice(0, 10);
+    return (digits.length > 10 ? digits.replace(/^(63)?0?/, "") : digits).slice(0, 10);
   };
   const shown = value.startsWith("+63") ? value.slice(3).replace(/\D/g, "").slice(0, 10) : local(value);
 

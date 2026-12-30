@@ -21,4 +21,10 @@ export const database = {
   options: { global: { fetch: localFetch } },
 };
 
+// Nothing in the browser reads the sign-in cookie, so keep scripts away from it.
+export const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ?? false,
+};
+
 export const isDatabaseConfigured = Boolean(database.anonKey && database.serviceKey);

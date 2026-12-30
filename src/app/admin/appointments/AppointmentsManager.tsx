@@ -175,14 +175,14 @@ function AppointmentSheet({
         <Row label="Schedule">{formatSchedule(appointment.requested_date, appointment.requested_time)}</Row>
         <Row label="Email">
           {client?.email && (
-            <a href={`mailto:${client.email}`} className="break-all text-primary">
+            <a href={`mailto:${client.email}`} className="tap break-all text-primary">
               {client.email}
             </a>
           )}
         </Row>
         <Row label="Contact">
           {client?.contact_number ? (
-            <a href={`tel:${client.contact_number}`} className="text-primary">
+            <a href={`tel:${client.contact_number}`} className="tap text-primary">
               {client.contact_number}
             </a>
           ) : (

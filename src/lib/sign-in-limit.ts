@@ -14,6 +14,11 @@ export function tooManyAttempts(email: string): boolean {
   return recent(email).length >= LIMIT;
 }
 
+/** After a correct password or a reset, earlier mistakes no longer count. */
+export function clearFailedAttempts(email: string) {
+  failures.delete(email.toLowerCase());
+}
+
 export function recordFailedAttempt(email: string) {
   if (failures.size > 5000) failures.clear();
   failures.set(email.toLowerCase(), [...recent(email), Date.now()]);

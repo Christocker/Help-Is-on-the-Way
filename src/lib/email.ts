@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 // Email configuration from environment variables.
-// Gmail app password SMTP (same credentials used in Supabase Auth):
+// Gmail app password SMTP (also used for sign-up and password emails):
 //   SMTP_HOST=smtp.gmail.com
 //   SMTP_PORT=465
 //   SMTP_USER=<your gmail>

@@ -40,6 +40,11 @@ export async function GET(request: Request) {
 
     if (error) {
       const dest = new URL(origin);
+      if (type === "recovery") {
+        dest.pathname = "/forgot-password";
+        dest.searchParams.set("error", "That link has expired or was already used. Please request a new one.");
+        return NextResponse.redirect(dest);
+      }
       dest.pathname = "/auth/verify";
       dest.searchParams.set(
         "status",

@@ -60,7 +60,7 @@ export async function updateAppointment(formData: FormData): Promise<ActionResul
   if (status === "confirmed" || status === "rescheduled") {
     const date = text(formData, "requested_date");
     const time = text(formData, "requested_time");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}/.test(time)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
       return fail("Please set both a date and a time.");
     }
     changes.requested_date = date;
@@ -211,6 +211,10 @@ export async function deleteItem(table: Table, id: string): Promise<ActionResult
   if (!service) return fail(denied);
   if (!(table in NOUN)) return fail("Unknown item.");
 
+  // Deleting a category deletes its events too, so their photos have to go.
+  const { data: inside } =
+    table === "categories" ? await service.from("events").select("image_url").eq("category_id", id) : { data: null };
+
   const { data, error } = await service.from(table).delete().eq("id", id).select("image_url");
   if (error) {
     return fail(
@@ -219,7 +223,7 @@ export async function deleteItem(table: Table, id: string): Promise<ActionResult
         : error.message
     );
   }
-  await deletePhoto(data?.[0]?.image_url);
+  await Promise.all([...(data ?? []), ...(inside ?? [])].map((row) => deletePhoto(row.image_url)));
   refresh();
   return { ok: true, message: `The ${NOUN[table]} was deleted.` };
 }

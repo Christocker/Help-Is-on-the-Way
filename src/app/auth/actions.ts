@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isDatabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient } from "@/lib/supabase/service";
-import { recordFailedAttempt, tooManyAttempts } from "@/lib/sign-in-limit";
+import { clearFailedAttempts, recordFailedAttempt, tooManyAttempts } from "@/lib/sign-in-limit";
 import { safePath, siteUrl } from "@/lib/site";
-import { normalizePhoneNumber, uppercaseName } from "@/lib/utils";
+import { isValidPhilippineMobile, normalizePhoneNumber, uppercaseName } from "@/lib/utils";
 
 export type FormError = { error: string } | null;
 
@@ -70,20 +70,22 @@ export async function signUp(_prev: FormError, formData: FormData): Promise<Form
 
   const supabase = await createClient();
 
-  const email = String(formData.get("email") ?? "").trim();
+  const text = (key: string) => String(formData.get(key) ?? "").trim();
+  // Sign-in stores emails in lowercase, so the profile has to match.
+  const email = text("email").toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const first_name = uppercaseName(formData.get("first_name") as string);
-  const middle_name = uppercaseName(formData.get("middle_name") as string);
-  const last_name = uppercaseName(formData.get("last_name") as string);
-  const contact_number = normalizePhoneNumber(
-    (formData.get("contact_number_full") as string) ||
-      (formData.get("contact_number") as string) ||
-      ""
-  );
+  const first_name = uppercaseName(text("first_name"));
+  const middle_name = uppercaseName(text("middle_name"));
+  const last_name = uppercaseName(text("last_name"));
+  const contact_number = normalizePhoneNumber(text("contact_number_full"));
 
-  const full_name = [first_name.trim(), middle_name?.trim(), last_name.trim()]
-    .filter(Boolean)
-    .join(" ");
+  // The form checks these too, but a request can skip the form.
+  if (!first_name || !last_name || !email) return { error: "Please fill in your name and email address." };
+  if (contact_number && !isValidPhilippineMobile(contact_number)) {
+    return { error: "Enter a 10-digit mobile number starting with 9, or leave it blank." };
+  }
+
+  const full_name = [first_name, middle_name, last_name].filter(Boolean).join(" ");
 
   const { data: signUpData, error } = await supabase.auth.signUp({
     email,
@@ -91,9 +93,9 @@ export async function signUp(_prev: FormError, formData: FormData): Promise<Form
     options: {
       data: {
         full_name,
-        first_name: first_name.trim(),
-        middle_name: middle_name?.trim() || null,
-        last_name: last_name.trim(),
+        first_name,
+        middle_name: middle_name || null,
+        last_name,
         contact_number: contact_number || null,
         role: "client",
       },
@@ -160,10 +162,17 @@ export async function signIn(_prev: FormError, formData: FormData): Promise<Form
     if (msg.includes("not confirmed") || msg.includes("email not verified")) {
       redirect(`/auth/verify?email=${encodeURIComponent(email)}`);
     }
+    // The sign-in service being down is not a wrong password.
+    if (!error.status || error.status >= 500) {
+      console.error("Sign-in failed:", error.message);
+      return { error: "We can't sign you in right now. Please try again in a few minutes." };
+    }
     recordFailedAttempt(email);
     // Shown in place: a redirect would reload the form and clear it.
     return { error: error.message };
   }
+
+  clearFailedAttempts(email);
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -191,7 +200,7 @@ export async function resetPassword(formData: FormData) {
 
   const supabase = await createClient();
 
-  const email = formData.get("email") as string;
+  const email = String(formData.get("email") ?? "").trim();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${siteUrl()}/auth/callback?next=/update-password`,
@@ -214,15 +223,16 @@ export async function updatePassword(formData: FormData) {
 
   const supabase = await createClient();
 
-  const password = formData.get("password") as string;
+  const password = String(formData.get("password") ?? "");
 
-  const { error } = await supabase.auth.updateUser({
+  const { data, error } = await supabase.auth.updateUser({
     password,
   });
 
   if (error) {
     redirect(`/update-password?error=${encodeURIComponent(error.message)}`);
   }
+  if (data.user?.email) clearFailedAttempts(data.user.email);
 
   revalidatePath("/", "layout");
   // Sign out everywhere, so the message below is true and any other device

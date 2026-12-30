@@ -74,20 +74,14 @@ export function normalizePhoneNumber(input: string): string {
   if (digits.length === 12 && digits.startsWith("63")) {
     return `+63${digits.slice(2)}`;
   }
-  if (digits.length === 13 && digits.startsWith("63")) {
-    return `+63${digits.slice(2)}`;
+  if (digits.length === 13 && digits.startsWith("630")) {
+    return `+63${digits.slice(3)}`;
   }
   return input.trim();
 }
 
 export function isValidPhilippineMobile(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return (
-    (digits.length === 10 && digits.startsWith("9")) ||
-    (digits.length === 11 && digits.startsWith("0")) ||
-    (digits.length === 12 && digits.startsWith("63")) ||
-    (digits.length === 13 && digits.startsWith("63"))
-  );
+  return /^\+639\d{9}$/.test(normalizePhoneNumber(phone));
 }
 
 // Uppercases an entire name (ALL CAPS), preserving single spaces between words.

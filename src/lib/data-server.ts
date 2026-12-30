@@ -20,6 +20,9 @@ export async function fetchCategoriesFromDb(): Promise<Category[]> {
     .returns<Category[]>();
 
   if (error) {
+    // Failing keeps the last good copy of the page online. Only a build has no
+    // earlier copy to fall back on.
+    if (process.env.NEXT_PHASE !== "phase-production-build") throw new Error(error.message);
     console.error("Could not load categories:", error.message);
     return [];
   }

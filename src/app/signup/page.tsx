@@ -27,7 +27,8 @@ export default async function SignUpPage({
         <div className="space-y-4">
           <p className="text-center text-sm leading-relaxed text-muted">
             If you don&apos;t see it, check your spam or junk folder. You can verify anytime. Your
-            account stays pending until then, and nothing will be deleted.
+            account stays pending until then, and nothing will be deleted. If this address already has an
+            account, no email is sent, so please sign in instead.
           </p>
           <ResendVerification email={email} />
           <Link href="/login" className={buttonStyles({ variant: "secondary", size: "lg", className: "w-full" })}>
