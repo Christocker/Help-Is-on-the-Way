@@ -1,7 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { adminAppointmentsUrl, newBookingEmail } from "@/lib/appointment-email";
+import { sendMail, textFromHtml } from "@/lib/email";
 import { getSession } from "@/lib/session";
+import { SITE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 import { createServiceClient } from "@/lib/supabase/service";
 
 const MAX_NOTES = 2000;
@@ -49,6 +53,13 @@ export async function createBooking(input: {
         "Your appointment request has been submitted. Our team will email you a proposed schedule within 24-48 hours for you to confirm.",
     })) ?? {};
   if (notifyError) console.error("Could not create the booking notification:", notifyError.message);
+
+  // Runs once the client has their answer, so a slow or failing mail server
+  // never holds up a booking. sendMail logs its own errors.
+  after(async () => {
+    const html = newBookingEmail();
+    await sendMail({ to: SUPPORT_EMAIL, subject: `${SITE_NAME}: new booking request`, html, text: `${textFromHtml(html)} ${adminAppointmentsUrl()}` });
+  });
 
   revalidatePath("/", "layout");
   return { ok: true };

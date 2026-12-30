@@ -47,3 +47,21 @@ export function appointmentEmail(appointment: AppointmentWithDetails): string {
     </div>
   </div>`;
 }
+
+export const adminAppointmentsUrl = () => `${siteUrl()}/admin/appointments`;
+
+/**
+ * Tells staff that a request is waiting. It names no client, session or note,
+ * so nothing private sits in the inbox.
+ */
+export function newBookingEmail(): string {
+  return `
+  <div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;background:#f3effc;padding:28px 16px;">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:24px;padding:32px;color:#1d1830;font-size:16px;line-height:1.6;">
+      <h1 style="margin:0 0 12px;color:#5b27a8;font-size:21px;">New booking request</h1>
+      <p style="margin:0 0 22px;">Someone has requested a session. Please send them a proposed schedule within 24-48 hours.</p>
+      <a href="${adminAppointmentsUrl()}" style="display:inline-block;background:#5b27a8;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-weight:600;">Open Appointments</a>
+      <p style="margin:26px 0 0;color:#5f5873;font-size:13px;">Client details are left out of this email to protect their privacy.</p>
+    </div>
+  </div>`;
+}
