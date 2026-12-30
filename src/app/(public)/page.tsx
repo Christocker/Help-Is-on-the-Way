@@ -80,7 +80,7 @@ export default async function Home() {
         </div>
 
         <figure className="rise glass mx-auto w-full max-w-[400px] !rounded-[40px] p-8 text-center sm:p-10">
-          <Mark className="float mx-auto size-44 sm:size-52" />
+          <Mark className="sway mx-auto size-44 sm:size-52" />
           <figcaption className="mt-7">
             <span className="text-2xl font-bold tracking-tight">Kandili</span>
             <span className="mt-1.5 block text-[17px] leading-relaxed text-muted text-pretty">

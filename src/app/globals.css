@@ -369,9 +369,14 @@
     stroke-dashoffset: 24;
   }
 }
-@keyframes float {
-  50% {
-    transform: translate3d(0, -8px, 0);
+/* A slow, straight drift snaps to whole pixels and looks choppy, most of all in
+   Firefox. Rotation is drawn between pixels, so the sway stays smooth. */
+@keyframes sway {
+  from {
+    transform: translate3d(0, 4px, 0) rotate(-4deg);
+  }
+  to {
+    transform: translate3d(0, -4px, 0) rotate(4deg);
   }
 }
 
@@ -399,8 +404,9 @@
 .pop {
   animation: pop 0.55s var(--spring) backwards;
 }
-.float {
-  animation: float 6s ease-in-out infinite;
+.sway {
+  will-change: transform;
+  animation: sway 3.6s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
 }
 .draw {
   stroke-dasharray: 24;
@@ -506,7 +512,8 @@ html[data-lite] .chrome {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-html[data-lite] .float {
+html[data-lite] .sway {
+  will-change: auto;
   animation: none;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
