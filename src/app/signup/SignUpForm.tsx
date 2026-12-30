@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState, type ChangeEvent, type FormEvent } from "react";
 import { signUp } from "@/app/auth/actions";
 import { Notice } from "@/components/ui/Feedback";
@@ -78,7 +79,7 @@ export function SignUpForm() {
         autoComplete="email"
         value={values.email}
         onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))}
-        error={errors.email}
+        error={errors.email ?? (failure?.emailTaken === values.email.trim().toLowerCase() ? "This email is already used." : undefined)}
         hint="We'll send a confirmation link to this address."
       />
       <PhoneInput
@@ -106,7 +107,24 @@ export function SignUpForm() {
         autoComplete="new-password"
         error={errors.confirmPassword}
       />
-      {failure && <Notice type="error">{failure.error}</Notice>}
+      {failure && (
+        <Notice type="error">
+          {failure.error}
+          {failure.emailTaken && (
+            <>
+              {" "}
+              <Link href="/login" className="tap font-semibold underline">
+                Sign in
+              </Link>{" "}
+              or{" "}
+              <Link href="/forgot-password" className="tap font-semibold underline">
+                reset your password
+              </Link>
+              .
+            </>
+          )}
+        </Notice>
+      )}
       <SubmitButton size="lg" className="w-full">
         Create Account
       </SubmitButton>

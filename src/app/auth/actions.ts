@@ -9,7 +9,7 @@ import { clearFailedAttempts, recordFailedAttempt, tooManyAttempts } from "@/lib
 import { safePath, siteUrl } from "@/lib/site";
 import { isValidPhilippineMobile, normalizePhoneNumber, uppercaseName } from "@/lib/utils";
 
-export type FormError = { error: string } | null;
+export type FormError = { error: string; emailTaken?: string } | null;
 
 function redirectNotConfigured(backTo: string): never {
   redirect(
@@ -105,6 +105,12 @@ export async function signUp(_prev: FormError, formData: FormData): Promise<Form
 
   if (error) {
     return { error: error.message };
+  }
+
+  // For an address with a confirmed account, the sign-in service sends nothing
+  // and reports success with a made-up user that has no identities.
+  if (signUpData.user && !signUpData.user.identities?.length) {
+    return { error: "This email already has an account.", emailTaken: email };
   }
 
   // Ensure the profile row has the correct contact number (and name).
